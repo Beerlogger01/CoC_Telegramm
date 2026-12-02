@@ -306,7 +306,7 @@ def test_empty_failed_sources_and_command_cancellation(monkeypatch, tmp_path):
             await h.text("/bind")
             await h.click("bind_cancel")
             assert not h.context.user_data.get("awaiting_tag")
-            assert len(h.sends(OWNER)) == 1
+            assert len(h.sends(OWNER)) == 2  # Explicit /menu posts a fresh dashboard.
         finally:
             await h.shutdown()
 
@@ -338,7 +338,7 @@ def test_binding_picker_every_page_escapes_names_and_cancel_returns(
             assert not h.storage.get_user_accounts(GROUP, OWNER)
             await h.text("/menu")
             assert not h.context.user_data.get("awaiting_player_token")
-            assert len(h.sends(OWNER)) == 1
+            assert len(h.sends(OWNER)) == 2  # Explicit /menu posts a fresh dashboard.
         finally:
             await h.shutdown()
 

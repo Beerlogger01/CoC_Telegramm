@@ -73,6 +73,12 @@ def player_facts(player):
 
 
 def topic(text):
+    if re.search(r"состав(?:ляется|лен|ляющ)|из чего состоит", text) and "рейтинг" in text:
+        return "rating"
+    if re.search(r"(?:как ид[её]т|текущ|сейчас|сч[её]т|соперник).*?(?:войн|\bкв\b)|(?:войн|\bкв\b).*?(?:сч[её]т|соперник|время)", text) and "лвк" not in text:
+        return "current_war"
+    if "трипл" in text:
+        return "triples"
     intents = (
         ("promotion", ("повыс", "повыш", "соруковод", "продвин", "promot")),
         ("demotion", ("пониз", "пониж", "demot")),
@@ -106,6 +112,7 @@ def topic(text):
         (
             "profile",
             (
+                "статистик", "кто такой", "кто такая", "ты знаешь", "про меня", "войн", "кубк", "боев", "боёв", "звезд", "звёзд", "клан", "по игроку",
                 "аккаунт",
                 "игрок",
                 "профиль",
@@ -180,11 +187,15 @@ async def gather_ai_context(
                 selected = matches[0]
         if selected in options:
             question = previous["pending"] + " " + selected
-    text = question.casefold()
+    from app.game_terms import definition, normalize
+    text = normalize(question)
+    explanation = definition(text)
+    if explanation:
+        return AnalyticsResult(reply=explanation)
     intent = topic(text)
     follow_up = previous.get("tags") and any(
         word in text
-        for word in ("его", "него", "подробн", "истори", "динамик", "а если", "а без")
+        for word in ("его", "него", "он ", "он?", "подробн", "истори", "динамик", "а если", "а без")
     )
     if intent is None and not follow_up and not ("#" in text or "лвк" in text):
         return AnalyticsResult()
@@ -327,6 +338,10 @@ async def gather_ai_context(
             },
             sensitive=True,
         )
+    if intent == "current_war":
+        war = await backend("/war?regular_only=true")
+        return AnalyticsResult(data={"source": "currentwar", **fields(war, "state", "teamSize", "startTime", "endTime"),
+            **{side: fields(war.get(side) or {}, "name", "tag", "stars") for side in ("clan", "opponent")}})
     roster = await backend("/clan")
     members = roster.get("memberList") or []
     by_tag = {
@@ -398,7 +413,7 @@ async def gather_ai_context(
         or (
             p.get("name")
             and re.search(
-                r"(?<!\w)" + re.escape(p["name"].casefold()) + r"(?!\w)", text
+                r"(?<!\w)" + re.escape(normalize(p["name"])) + r"(?!\w)", text
             )
         )
     ]
@@ -425,7 +440,7 @@ async def gather_ai_context(
         and any(w in text for w in ("сравни", "его", "него"))
     ):
         tags = list(dict.fromkeys([prior[0], *mentioned]))
-    own = any(s in text for s in ("мой", "моих", "моём", "моем", "у меня", "мои"))
+    own = any(s in text for s in ("мой", "моих", "моём", "моем", "у меня", "мои", "про меня"))
     mine = []
     if own and not mentioned:
         accounts = await asyncio.to_thread(
@@ -438,7 +453,16 @@ async def gather_ai_context(
             )
         if len(mine) == 1 or ("какой" in text and "лучше" in text):
             tags = mine
-    if not tags and not own and prior:
+    named_query = re.search(r"(?:статистик\w* по|кто так(?:ой|ая)|ты знаешь|по игроку|про игрока)\s+\S", text)
+    if "сравни" in text and len(tags) == 1:
+        peer = tags[0]
+        options = [tag for tag in by_tag if tag != peer]
+        return AnalyticsResult(reply="Нашёл одного игрока. Выбери второго для сравнения.",
+                               state={"tags":[peer], "pending":"Сравни его с", "options":options},
+                               choices=tuple((by_tag[t].get("name") or t, t) for t in options))
+    if named_query and not mentioned and not own:
+        return AnalyticsResult(reply="Игрок с таким именем не найден в текущем составе клана.")
+    if not tags and not own and prior and follow_up:
         tags = prior
     if not tags and (
         intent in {"profile", "battles"} or own or "сравни" in text or "выше" in text
@@ -529,6 +553,17 @@ async def gather_ai_context(
     )
     report = await backend(f"/next-war?mode={mode}")
     players = [p for p in report.get("clanRanking", []) if p.get("tag") in by_tag]
+    if intent == "triples":
+        key = "cwlHistory" if mode == "cwl" else "history"
+        rows = []
+        for p in players:
+            record = p.get(key) or {}
+            counts = [record.get(k) for k in ("threeStarsEqualOrHigher", "threeStarsDownhill", "threeStarsUnknownTarget")]
+            used = record.get("attacksUsed")
+            if type(used) is int and used > 0 and all(type(n) is int and n >= 0 for n in counts) and sum(counts) <= used:
+                rows.append({**fields(p,"name","tag"),"triples":sum(counts),"attacksUsed":used})
+        rows.sort(key=lambda r: (-r["triples"], r["tag"]))
+        return AnalyticsResult(data={"source":"triples","mode":mode,"players":rows[:8]})
     picked = [p for p in players if p["tag"] in tags] if tags else players[:10]
     facts = {
         "question": question[:1500],

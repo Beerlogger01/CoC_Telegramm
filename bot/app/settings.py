@@ -53,7 +53,7 @@ class Settings(BaseSettings):
     ai_api_key: SecretStr = Field(default=SecretStr(""), exclude=True)
     ai_system_prompt: str = Field(default="", repr=False, exclude=True)
     ai_profanity_level: int = Field(default=2, ge=0, le=3)
-    ai_timeout_seconds: int = Field(default=30, ge=1, le=120)
+    ai_timeout_seconds: int = Field(default=180, ge=1, le=600)
     ai_history_limit: int = Field(default=6, ge=0, le=12)
     ai_context_chars: int = Field(default=10000, ge=2000, le=24000)
     ai_requests_per_minute: int = Field(default=8, ge=1, le=60)

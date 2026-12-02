@@ -277,11 +277,11 @@ async def war_results(request: Request):
 
 
 @app.get("/war")
-async def war(request: Request):
+async def war(request: Request, regular_only: bool = False):
     redis = get_redis(request)
     client = get_http_client(request)
     try:
-        return await get_war(client, redis)
+        return await (get_regular_war if regular_only else get_war)(client, redis)
     except InvalidTagError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except UnauthorizedError as exc:

@@ -55,7 +55,7 @@ class ClanAccess:
             try:
                 roster = await self.roster()
                 if not self.can_invite(
-                    highest_role(self.accounts(row[1]), roster["memberList"])
+                    highest_role(self.accounts(row[1], proven=True), roster["memberList"])
                 ):
                     return
                 # Allowance is persisted before approval: a crash cannot expose a new guest to removal.
@@ -91,10 +91,11 @@ class ClanAccess:
             raise ValueError("Incomplete roster")
         return data
 
-    def accounts(self, user):
+    def accounts(self, user, *, proven=False):
         return [
             b.coc_player_tag
             for b in self.bindings.get_user_accounts(settings.clan_group_id, user)
+            if not proven or b.token_verified
         ]
 
     async def command(self, update, context):
@@ -107,7 +108,7 @@ class ClanAccess:
             try:
                 roster = await self.roster()
                 user = update.effective_user.id
-                role = highest_role(self.accounts(user), roster["memberList"])
+                role = highest_role(self.accounts(user, proven=True), roster["memberList"])
                 args = context.args
                 if args and args[0] == "invite":
                     if not self.can_invite(role):
