@@ -303,7 +303,10 @@ class AIChat:
                     phase = "model"
                     answer = await self.lemonade.complete(question, session.history, {})
                     answer = re.sub(r"\*\*(.+?)\*\*", r"\1", answer, flags=re.S)
-                    if re.search(r"(?i)\b(?:кв|лвк|тх|cwl|th\d*|зв[её]зд\w*|ратуш\w*|трипл\w*|кубк\w*)\b", answer):
+                    if re.search(
+                        r"(?i)\b(?:кв|лвк|тх|cwl|th\d*|зв[её]зд\w*|ратуш\w*|трипл\w*|кубк\w*|"
+                        r"атак\w*|соперник\w*|разрушенн\w*|клан\w*|рейд\w*)\b", answer
+                    ):
                         answer = "Для игровых сведений укажи игрока, войну или сезон — я проверю данные клана."
                     session.history.append((question, answer))
         except LemonadeUnavailable as exc:

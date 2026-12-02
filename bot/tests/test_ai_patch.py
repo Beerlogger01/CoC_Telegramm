@@ -122,3 +122,11 @@ def test_glossary(word, meaning):
 
 def test_rating_explanation_public():
     assert topic("из чего составляется рейтинг?") == "rating"
+
+
+def test_impossible_quality_and_stars_are_unavailable():
+    text = render({"source": "selection", "players": [{"name": "Alex",
+        "history": {"wars": 1, "attacksUsed": 0, "attacksPossible": 2, "qualityPct": 95},
+        "cwlCurrent": {"seasonId": "season:test", "playedRounds": 1, "stars": 7}}]})
+    assert "95%" not in text and "7 звёзд" not in text
+    assert "Расчётное качество: нет данных." in text

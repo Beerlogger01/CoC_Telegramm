@@ -33,14 +33,21 @@ def profile(row):
     for key, label in (("history", "Архив обычных КВ"), ("cwlHistory", "Прошлые ЛВК")):
         r = row.get(key) or {}
         used, possible = r.get("attacksUsed"), r.get("attacksPossible")
+        quality = number(r.get("qualityPct"), 100)
+        if quality != NA and type(used) is int and used > 0 and type(possible) is int and used <= possible:
+            quality += "%"
+        else:
+            quality = NA
         lines.append(
             f"{label}: войн {number(r.get('wars'))}, атак {number(used, possible if type(possible) is int else None)}/{number(possible)}. "
-            f"Расчётное качество {number(r.get('qualityPct'), 100)}%."
+            f"Расчётное качество: {quality}."
         )
     now = row.get("cwlCurrent") or {}
     if now.get("seasonId"):
+        rounds = now.get("playedRounds")
+        max_stars = rounds * 3 if type(rounds) is int and 0 <= rounds <= 7 else 21
         lines.append(
-            f"ЛВК {now['seasonId']}: {number(now.get('stars'))} звёзд, сыграно раундов {number(now.get('playedRounds'), 7)}. "
+            f"ЛВК {now['seasonId']}: {number(now.get('stars'), max_stars)} звёзд, сыграно раундов {number(now.get('playedRounds'), 7)}. "
             + ("Данные неполные. " if now.get("partial") else "")
             + "Порог полной личной доли — 8 звёзд."
         )
