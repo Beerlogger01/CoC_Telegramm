@@ -74,7 +74,10 @@ def test_promotion_and_bonus_need_evidence():
         cwlHistory={"wars":5,"missedAttacks":0,"qualityPct":95,"averageStars":2.8})
     data=score_and_categorize([good],DEFAULT_WEIGHTS,{},now=NOW)
     assert len(data["categories"]["promotion"])==1
-    assert len(data["categories"]["bonus"])==1
+    assert not data["categories"]["bonus"]
+    good["cwlCurrent"] = {"seasonId": "season:2026-12", "wars": 3, "missedAttacks": 0,
+                          "qualityPct": 77.8, "stars": 7, "starsToEight": 1}
+    assert len(score_and_categorize([good], DEFAULT_WEIGHTS, {}, now=NOW)["categories"]["bonus"]) == 1
     assert not score_and_categorize([player()],DEFAULT_WEIGHTS,{},now=NOW)["categories"]["bonus"]
 
 

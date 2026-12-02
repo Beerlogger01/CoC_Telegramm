@@ -6,17 +6,9 @@ import html
 import random
 from telegram import InlineKeyboardButton as B, InlineKeyboardMarkup as K
 from app.navigation import bounded_lines, page_index
-from app.ui import game_time, format_cwl_message
+from app.ui import cwl_player_progress, format_cwl_message, game_time
 
-WELCOME = (
-    "Рады видеть тебя в строю, {name}! ⚔️",
-    "{name}, добро пожаловать! Для твоих звёзд здесь найдётся место. ⭐",
-    "{name}, заходи. Про войну — к штабу, про лучшую расстановку — к любым двум людям за тремя мнениями.",
-    "{name}, привет! Если чат внезапно замолчит, это не из-за тебя. Кто-то смотрит последнюю атаку.",
-    "О, {name}! Располагайся. В крепость проси конкретное, у нас тут щедрые люди с гоблинами.",
-    "К нам прибыло подкрепление — {name}! 🛡️",
-    "{name}, устраивайся. Клан уже готовит следующую войну! 🏰",
-)
+from app.phrases import WELCOME
 
 
 def welcome_text(mention, name, tag, previous=None):
@@ -29,7 +21,7 @@ def welcome_text(mention, name, tag, previous=None):
     ), phrase
 
 
-def home_keyboard(captain=False):
+def home_keyboard(captain=False, *, ai=False):
     rows = [
         [
             B("⚔️ Войны", callback_data="menu_wars"),
@@ -46,7 +38,10 @@ def home_keyboard(captain=False):
     ]
     if captain:
         rows.append([B("🛡️ Руководство", callback_data="menu_staff")])
-    rows.append([B("❓ Помощь", callback_data="menu_help")])
+    help_row = [B("❓ Помощь", callback_data="menu_help")]
+    if ai:
+        help_row.insert(0, B("🤖 AI", callback_data="menu_ai"))
+    rows.append(help_row)
     return K(rows)
 
 
@@ -94,8 +89,30 @@ def hub_screen(kind):
     )
 
 
-def cwl_screen(data, round_number=0):
-    if not round_number:
+def cwl_screen(data, round_number=0, *, view="table", page=0):
+    pager = []
+    if view == "players":
+        players = sorted((data.get("playerProgress") or {}).items(),
+                         key=lambda item: (-(item[1].get("stars") or 0), -(item[1].get("playedRounds") or 0), item[0]))
+        lines = ["🏆 <b>Игроки текущей ЛВК</b>",
+                 "8 звёзд дают полную основную награду. Дополнительные медали распределяет руководство."]
+        if data.get("partial"):
+            lines.append("Сведения по текущему сезону неполные.")
+        if not players:
+            lines.append("Данные об участниках появятся после подтверждения сезона.")
+        text, pager = _cwl_page(lines, players, page, "players", lambda item:
+                              f"<b>{html.escape(str(item[1].get('name') or item[0])[:35])}</b> · "
+                              + cwl_player_progress(item[1], data.get("partial", False)))
+    elif view == "history":
+        history = data.get("pastSeasons") or []
+        lines = ["🏆 <b>История ЛВК</b>"]
+        if not history:
+            lines.append("Пока нет сохранённых результатов прошлых сезонов.")
+        def historical_row(row):
+            name = row.get("season") or "Сезон не подтверждён"
+            return f"<b>{html.escape(str(name)[:50])}</b> · раундов {row['rounds']} · ⭐ {row['stars']}"
+        text, pager = _cwl_page(lines, history, page, "history", historical_row)
+    elif not round_number or data.get("state") in {"notInWar", "unavailable"}:
         # Summary contains the standings; round detail is available below.
         text = format_cwl_message({**data, "rounds": []})
     else:
@@ -114,6 +131,7 @@ def cwl_screen(data, round_number=0):
                 "loss": "❌ Поражение",
                 "draw": "🤝 Ничья",
                 "pending": "⏳ Не завершён",
+                "unknown": "Результат уточняется",
             }
             text += (
                 f"Соперник: <b>{html.escape(str(war.get('enemy') or '?'))}</b>\n"
@@ -141,12 +159,34 @@ def cwl_screen(data, round_number=0):
             B("📊 Таблица", callback_data="cwl:table:0"),
             B("🔄 Обновить", callback_data="menu_cwl"),
         ],
+        [B("🏆 Планировщик ЛВК", callback_data="cwplan:schedule:0:0")],
+        [
+            B("⭐ Игроки сезона", callback_data="cwl:players:0"),
+            B("🗂 Прошлые сезоны", callback_data="cwl:history:0"),
+        ],
         [
             B("◀ Войны", callback_data="menu_wars"),
             B("🏠 Штаб", callback_data="menu_home"),
         ],
     ]
+    if data.get("state") in {"notInWar", "unavailable"}:
+        rows = rows[2:]
+    if pager:
+        rows.insert(0, pager)
     return text, K(rows)
+
+
+def _cwl_page(lines, items, page, view, render_row):
+    size = 8
+    last_page = max(0, (len(items) - 1) // size)
+    page = min(max(0, page), last_page)
+    lines += [render_row(item) for item in items[page * size:(page + 1) * size]]
+    buttons = []
+    if page:
+        buttons.append(B("◀", callback_data=f"cwl:{view}:{page - 1}"))
+    if page < last_page:
+        buttons.append(B("▶", callback_data=f"cwl:{view}:{page + 1}"))
+    return "\n".join(lines), buttons
 
 
 def warlog_screen(wars, page=0):

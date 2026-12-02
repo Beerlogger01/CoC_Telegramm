@@ -119,7 +119,7 @@ def test_profile_uses_experience_fallback_and_only_home_heroes(monkeypatch):
             {"village": "home", "level": 50}, {"village": "builderBase", "level": 35}]}
     async def unavailable(*args):
         raise coc_client.NotFoundError()
-    async def league(*args):
+    async def league(*args, **kwargs):
         return {"state": "notInWar"}, []
     monkeypatch.setattr(coc_client, "get_clan", clan)
     monkeypatch.setattr(coc_client, "get_player", profile)

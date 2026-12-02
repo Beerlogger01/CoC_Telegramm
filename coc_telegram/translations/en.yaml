@@ -25,3 +25,29 @@ configuration:
     name: API timeout (seconds)
   debug:
     name: Debug logs
+  ai_enabled:
+    name: Enable local AI
+  ai_private_enabled:
+    name: Allow AI in private chats
+  ai_group_enabled:
+    name: Allow AI in the configured clan group
+  ai_base_url:
+    name: Lemonade API base URL
+  ai_model:
+    name: Lemonade model ID
+  ai_api_key:
+    name: Lemonade API key
+  ai_system_prompt:
+    name: Additional AI style instructions
+  ai_profanity_level:
+    name: AI profanity level (0–3)
+  ai_timeout_seconds:
+    name: AI response timeout (seconds)
+  ai_history_limit:
+    name: AI history limit (turns)
+  ai_context_chars:
+    name: AI prompt size limit (characters)
+  ai_max_parallel:
+    name: Maximum simultaneous AI requests
+  ai_requests_per_minute:
+    name: AI requests per user per minute

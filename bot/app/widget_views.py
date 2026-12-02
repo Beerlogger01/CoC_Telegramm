@@ -1,6 +1,9 @@
 """Small projections of existing backend data. Never recomputes analytics."""
 
+from html import unescape
 from urllib.parse import quote
+
+from app.settings import settings
 
 
 def row_name(value):
@@ -76,6 +79,8 @@ async def view(route, owner, storage, group, fetch):
             ("📋 Управление", "tools"),
         ]:
             button(label, screen)
+        if settings.ai_enabled and settings.ai_private_enabled:
+            button("🤖 AI", "flow", flow="ai")
     elif kind in {"accounts", "players"}:
         d["t"] = "Мои аккаунты" if kind == "accounts" else "Игроки клана"
         members = (await fetch("/clan")).get("memberList", [])
@@ -163,21 +168,18 @@ async def view(route, owner, storage, group, fetch):
         else:
             days = route.get("days", 7)
             data = await fetch("/progress/" + quote(tag, safe=""), {"days": days})
-            changes = data.get("changes") or {}
+            from app.profile_ui import metric_lines, progress_changes
             from app.ranked_ui import ranked_lines, ladder_line, ranked_summary
             details = route.get("details", False)
             battle_lines = ranked_lines(data.get("ranked")) if details else ranked_summary(data.get("ranked"))
-            items = [(line, None) for line in battle_lines]
+            items = [(line, None) for line in metric_lines(data, details=details) + battle_lines]
             button("К сводке" if details else "Разбор боёв", "progress", tag=tag, days=days, details=not details)
             ladder = ladder_line(data.get("tierDays"))
             if ladder and not details:
                 items.insert(0, (ladder, None))
-            for key, x in ({} if details else changes).items():
-                if isinstance(x, dict) and "delta" in x:
-                    items.append((key, x))
-                elif isinstance(x, dict):
-                    items.extend(x.items())
-            for key, x in paginate(items, "Разбор боёв" if details else "Развитие", size=2 if details else 3):
+            if not details:
+                items.extend((unescape(line).removeprefix("• "), None) for line in progress_changes(data))
+            for key, x in paginate(items, "Разбор боёв" if details else "Развитие", size=2):
                 d["r"].append(
                     [
                         key if x is None else short(key),
@@ -219,6 +221,20 @@ async def view(route, owner, storage, group, fetch):
         player_rows(items, "Осталось атак", "remaining")
         if not c:
             d["f"] = "Война отсутствует или данные недоступны"
+    elif kind == "cwl_rewards":
+        from app.ui import cwl_star_value
+        data = await fetch("/cwl")
+        players = sorted((data.get("playerProgress") or {}).items(),
+                         key=lambda item: (-(item[1].get("stars") or 0), item[0]))
+        d["t"] = "Звёзды текущей ЛВК"
+        for tag, row in paginate(players, "Участники сезона", size=5):
+            d["r"].append([row_name(row.get("name") or tag), "", cwl_star_value(row, data.get("partial"))])
+        d["f"] = "8 звёзд дают полную основную награду. Бонусные медали выбирает руководство."
+        if data.get("partial"):
+            d["f"] += " Учтены доступные раунды."
+        if not players:
+            d["s"] = "Ожидаем сезон" if data.get("state") == "notInWar" else "Данные пока недоступны"
+        button("Таблица", "cwl")
     elif kind == "cwl":
         data = await fetch("/cwl")
         n = route.get("round", 0)
@@ -252,6 +268,10 @@ async def view(route, owner, storage, group, fetch):
             d["h"] = "Место · ★"
             d["s"] = "Таблица группы"
             button("Раунды 1–7", "cwl", round=1)
+            button("Звёзды игроков", "cwl_rewards")
+            if data.get("state") in {"notInWar", "unavailable"}:
+                d["s"] = "Ожидаем сезон" if data["state"] == "notInWar" else "Данные пока недоступны"
+                d["k"] = []
     elif kind == "rating":
         mode = route.get("mode", "war")
         data = await fetch("/next-war", {"mode": mode, "size": 15})

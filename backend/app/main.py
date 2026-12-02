@@ -8,6 +8,7 @@ import httpx
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 from app.cache import TTLCache
+from app.cwl_planner_routes import router as cwl_planner_router
 
 from app.coc_client import (
     ForbiddenError,
@@ -19,7 +20,7 @@ from app.coc_client import (
     get_player,
     get_war,
     get_regular_war,
-    get_league_wars,
+    get_current_cwl,
     get_clan_members,
     get_clan_activity_report,
     get_clan_raids,
@@ -27,6 +28,7 @@ from app.coc_client import (
     get_player_activity,
     get_next_war_analysis,
     get_cwl_summary,
+    historical_cwl_wars,
     normalize_tag,
     encode_tag,
 )
@@ -34,6 +36,7 @@ from app.settings import settings, validate_settings
 from app.war_history import WarHistory, completed_for_clan
 from app.hall import hall_of_fame
 from app.progress import ProgressStore
+from app.player_metrics import build_metric_snapshots
 from app.ranked import ranked_report
 from app.matchups import matchup_report
 from app.selection import SelectionStore
@@ -60,9 +63,7 @@ async def collect_war_history(
         except Exception:
             logger.warning("Regular war unavailable; still collecting CWL")
         try:
-            _, cwl_wars = await get_league_wars(client, cache)
-            for war in cwl_wars:
-                history.save({**war, "_warKind": "cwl"})
+            _, cwl_wars = await get_current_cwl(client, cache, history)
             if cwl_wars:
                 logger.info("Reviewed %s CWL wars", len(cwl_wars))
         except asyncio.CancelledError:
@@ -72,23 +73,36 @@ async def collect_war_history(
         await asyncio.sleep(300)
 
 
-async def collect_player_progress(client: httpx.AsyncClient, cache: TTLCache, store: ProgressStore):
+async def collect_player_progress(client: httpx.AsyncClient, cache: TTLCache, store: ProgressStore,
+                                  history: WarHistory, policy: SelectionStore):
     """Snapshot all clan members at most once per day; retry transient failures."""
     await asyncio.sleep(30)
     while True:
         try:
             clan = await get_clan(client, cache)
+            roster = [member for member in clan.get("memberList") or [] if member.get("tag")]
             semaphore = asyncio.Semaphore(3)
+
             async def sample(member: dict):
-                if not member.get("tag"):
-                    return
                 async with semaphore:
                     try:
                         profile = await get_player(client, cache, member["tag"])
-                        store.record(profile)
+                        await asyncio.to_thread(store.record, profile)
+                        return profile
                     except Exception:
                         logger.warning("Could not collect one player snapshot")
-            await asyncio.gather(*(sample(m) for m in clan.get("memberList", [])))
+                        return {}
+
+            profiles = await asyncio.gather(*(sample(member) for member in roster))
+            clan_tag = normalize_tag(settings.coc_clan_tag)
+            group, _ = await get_current_cwl(client, cache, history)
+            ordinary, cwl = await asyncio.gather(
+                asyncio.to_thread(history.regular_completed, clan_tag),
+                asyncio.to_thread(historical_cwl_wars, history, clan_tag, group),
+            )
+            metrics = await asyncio.to_thread(build_metric_snapshots, clan_tag, roster, profiles,
+                                              {"war": ordinary, "cwl": cwl}, policy)
+            await asyncio.to_thread(store.record_metrics, metrics)
         except asyncio.CancelledError:
             raise
         except Exception:
@@ -136,7 +150,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         name="war-history-poller",
     )
     progress_poller = asyncio.create_task(
-        collect_player_progress(client, redis, app.state.progress), name="player-progress-poller"
+        collect_player_progress(client, redis, app.state.progress, app.state.history, app.state.selection),
+        name="player-progress-poller",
     )
     logger.info("Backend startup complete; war history DB=%s", history_path)
     try:
@@ -163,6 +178,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(lifespan=lifespan)
+app.include_router(cwl_planner_router)
 
 
 def get_redis(request: Request) -> TTLCache:
@@ -308,7 +324,7 @@ async def top_players(request: Request, limit: int = 10):
 @app.get("/cwl")
 async def cwl(request: Request):
     try:
-        return await get_cwl_summary(get_http_client(request), get_redis(request))
+        return await get_cwl_summary(get_http_client(request), get_redis(request), request.app.state.history)
     except UnauthorizedError as exc:
         raise HTTPException(status_code=401, detail="CWL token invalid") from exc
     except ForbiddenError as exc:
@@ -563,3 +579,36 @@ async def verify_player(tag: str, body: PlayerVerificationRequest, request: Requ
     if response.status_code != 200:
         raise HTTPException(status_code=502, detail="CoC verification error")
     return {"verified": response.json().get("status") == "ok"}
+
+@app.get("/analytics/battles")
+async def clan_battle_observations(request: Request, mode: str | None = None, town_hall: int | None = None):
+    from app.clan_observations import battle_observations
+    if mode not in {None, "war", "cwl"} or (town_hall is not None and not 1 <= town_hall <= 100):
+        raise HTTPException(422, "Unsupported battle observation filter")
+    return await asyncio.to_thread(battle_observations, request.app.state.history,
+                                  normalize_tag(settings.coc_clan_tag), mode, town_hall)
+
+
+@app.get("/analytics/growth")
+async def clan_growth(request: Request, days: int = 30):
+    from app.clan_observations import growth
+    if days not in (7, 30):
+        raise HTTPException(422, "Unsupported observation period")
+    roster = await clan(request)
+    tags = [m["tag"] for m in roster.get("memberList", []) if m.get("tag")][:50]
+    rows = await asyncio.to_thread(growth, request.app.state.progress.path, tags, days)
+    return {"days": days, "rankedBy": "expLevel delta", "members": len(tags), "players": rows}
+
+
+@app.get("/analytics/attacks/{tag}")
+async def player_attack_observations(tag: str, request: Request, mode: str | None = None):
+    from app.clan_observations import player_attack_log
+
+    if mode not in {None, "war", "cwl"}:
+        raise HTTPException(422, "Unsupported war mode")
+    try:
+        player_tag = normalize_tag(tag)
+    except InvalidTagError as exc:
+        raise HTTPException(422, "Invalid player tag") from exc
+    return await asyncio.to_thread(player_attack_log, request.app.state.history,
+                                   normalize_tag(settings.coc_clan_tag), player_tag, mode)

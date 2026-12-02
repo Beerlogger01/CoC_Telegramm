@@ -48,6 +48,19 @@ def build_env(options_path: Path) -> dict[str, str]:
         "invite_coleader": "INVITE_COLEADER",
         "invite_elder": "INVITE_ELDER",
         "invite_member": "INVITE_MEMBER",
+        "ai_enabled": "AI_ENABLED",
+        "ai_private_enabled": "AI_PRIVATE_ENABLED",
+        "ai_group_enabled": "AI_GROUP_ENABLED",
+        "ai_base_url": "AI_BASE_URL",
+        "ai_model": "AI_MODEL",
+        "ai_api_key": "AI_API_KEY",
+        "ai_system_prompt": "AI_SYSTEM_PROMPT",
+        "ai_profanity_level": "AI_PROFANITY_LEVEL",
+        "ai_timeout_seconds": "AI_TIMEOUT_SECONDS",
+        "ai_history_limit": "AI_HISTORY_LIMIT",
+        "ai_context_chars": "AI_CONTEXT_CHARS",
+        "ai_requests_per_minute": "AI_REQUESTS_PER_MINUTE",
+        "ai_max_parallel": "AI_MAX_PARALLEL",
     }
     for name, key in fields.items():
         value = options.get(name)
@@ -83,7 +96,7 @@ def run() -> int:
         print("Starting CoC API on private loopback (no published ports)", flush=True)
         api = subprocess.Popen(
             [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000"],
-            cwd=str(BASE / "backend"), env=env,
+            cwd=str(BASE / "backend"), env={k: v for k, v in env.items() if not k.startswith("AI_")},
         )
         children.append(api)
         for _ in range(60):

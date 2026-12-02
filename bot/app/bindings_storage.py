@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import os
 import sqlite3
+import tempfile
+from contextlib import closing
 import threading
 from dataclasses import dataclass
 from datetime import datetime
@@ -17,6 +20,7 @@ class Binding:
     telegram_username: str | None
     telegram_full_name: str
     created_at: str
+    token_verified: bool = False
 
 
 class BindingsStorage:
@@ -32,8 +36,26 @@ class BindingsStorage:
         conn.row_factory = sqlite3.Row
         return conn
 
+    def _backup_legacy_bindings(self) -> None:
+        destination = Path(f"{self.db_path}.pre-bindings-v1.bak")
+        if destination.exists():
+            return
+        with tempfile.NamedTemporaryFile(dir=destination.parent, delete=False) as handle:
+            temporary = Path(handle.name)
+        try:
+            with closing(sqlite3.connect(self.db_path)) as source, closing(sqlite3.connect(temporary)) as target:
+                source.backup(target)
+            os.replace(temporary, destination)
+        finally:
+            temporary.unlink(missing_ok=True)
+
     def _ensure_schema(self) -> None:
         with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            existing = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bindings'").fetchone()
+            columns = {row[1] for row in conn.execute("PRAGMA table_info(linked_accounts)")}
+            if (existing or columns) and "token_verified" not in columns:
+                self._backup_legacy_bindings()
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS bindings (
@@ -78,6 +100,9 @@ class BindingsStorage:
                 """CREATE INDEX IF NOT EXISTS idx_linked_accounts_user
                    ON linked_accounts(group_id, telegram_user_id)"""
             )
+            columns = {row[1] for row in conn.execute("PRAGMA table_info(linked_accounts)")}
+            if "token_verified" not in columns:
+                conn.execute("ALTER TABLE linked_accounts ADD COLUMN token_verified INTEGER NOT NULL DEFAULT 0")
             # Additive migration, never destroy existing primary bindings.
             conn.execute(
                 """INSERT OR IGNORE INTO linked_accounts
@@ -102,13 +127,14 @@ class BindingsStorage:
                 raise ValueError("Player account is already linked to another Telegram user")
             conn.execute(
                 """INSERT INTO linked_accounts
-                (group_id,telegram_user_id,coc_player_tag,telegram_username,telegram_full_name,created_at)
-                VALUES(?,?,?,?,?,?)
+                (group_id,telegram_user_id,coc_player_tag,telegram_username,telegram_full_name,created_at,token_verified)
+                VALUES(?,?,?,?,?,?,?)
                 ON CONFLICT(group_id,coc_player_tag) DO UPDATE SET
+                  token_verified=max(linked_accounts.token_verified,excluded.token_verified),
                   telegram_username=excluded.telegram_username,
                   telegram_full_name=excluded.telegram_full_name""",
                 (binding.group_id,binding.telegram_user_id,binding.coc_player_tag,
-                 binding.telegram_username,binding.telegram_full_name,binding.created_at),
+                 binding.telegram_username,binding.telegram_full_name,binding.created_at,int(binding.token_verified)),
             )
             primary = conn.execute(
                 "SELECT coc_player_tag FROM bindings WHERE group_id=? AND telegram_user_id=?",
@@ -203,10 +229,14 @@ class BindingsStorage:
             conn.commit()
             return c1.rowcount > 0 or c2.rowcount > 0
 
+    _primary_rows = """SELECT b.*, coalesce(a.token_verified, 0) AS token_verified FROM bindings b
+        LEFT JOIN linked_accounts a ON a.group_id=b.group_id AND a.telegram_user_id=b.telegram_user_id
+            AND a.coc_player_tag=b.coc_player_tag"""
+
     def get_binding(self, group_id: int, telegram_user_id: int) -> Binding | None:
         with self._connect() as conn:
             row = conn.execute(
-                "SELECT * FROM bindings WHERE group_id = ? AND telegram_user_id = ?",
+                self._primary_rows + " WHERE b.group_id=? AND b.telegram_user_id=?",
                 (group_id, telegram_user_id),
             ).fetchone()
         binding = self._row_to_binding(row)
@@ -221,7 +251,7 @@ class BindingsStorage:
     def get_bindings_for_group(self, group_id: int) -> list[Binding]:
         with self._connect() as conn:
             rows = conn.execute(
-                "SELECT * FROM bindings WHERE group_id = ?",
+                self._primary_rows + " WHERE b.group_id=?",
                 (group_id,),
             ).fetchall()
         bindings = [binding for row in rows if (binding := self._row_to_binding(row))]
@@ -324,4 +354,5 @@ class BindingsStorage:
             telegram_username=row["telegram_username"],
             telegram_full_name=str(row["telegram_full_name"]),
             created_at=str(row["created_at"]),
+            token_verified=bool(row["token_verified"]) if "token_verified" in row.keys() else False,
         )

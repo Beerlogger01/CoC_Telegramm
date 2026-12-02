@@ -37,6 +37,25 @@ def test_launcher_reads_supervisor_options_with_restrictive_permissions(tmp_path
     assert result["WAR_HISTORY_DB_PATH"] == "/data/war_history.db"
 
 
+def test_ai_options_map_to_environment_and_absent_options_fall_back_to_off(tmp_path, monkeypatch):
+    monkeypatch.setenv("AI_ENABLED", "true")
+    path = tmp_path / "options.json"
+    options = {"telegram_bot_token": "fixture", "coc_token": "fixture", "coc_clan_tag": "#PPP"}
+    path.write_text(json.dumps(options), encoding="utf-8")
+    assert "AI_ENABLED" not in build_env(path)
+
+    options.update(ai_enabled=True, ai_group_enabled=False, ai_base_url="http://lemonade.lan:8000/v1",
+                   ai_model="Qwen-local", ai_api_key="local-fixture-key", ai_history_limit=0)
+    path.write_text(json.dumps(options), encoding="utf-8")
+    result = build_env(path)
+    assert result["AI_ENABLED"] == "true"
+    assert result["AI_GROUP_ENABLED"] == "false"
+    assert result["AI_BASE_URL"] == options["ai_base_url"]
+    assert result["AI_MODEL"] == options["ai_model"]
+    assert result["AI_API_KEY"] == options["ai_api_key"]
+    assert result["AI_HISTORY_LIMIT"] == "0"
+
+
 def test_addon_runs_as_root_for_supervisor_managed_data():
     dockerfile = Path(__file__).parents[2] / "deploy" / "Dockerfile.addon"
     contents = dockerfile.read_text(encoding="utf-8")

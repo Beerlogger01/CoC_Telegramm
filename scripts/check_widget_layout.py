@@ -114,7 +114,7 @@ async def main():
                                     len((await page.evaluate("sent[0]")).encode()) <= 64
                                 )
                             assert not errors, errors
-                            out = Path("/tmp/widget-layout")
+                            out = Path(tempfile.gettempdir()) / "widget-layout"
                             out.mkdir(exist_ok=True)
                             await page.screenshot(
                                 path=str(out / f"{kind}-{theme}-{width}.png")

@@ -25,6 +25,7 @@ from telegram.ext import (
 from telegram.error import TelegramError
 
 from app.sessions import SessionContext, SessionUpdateProcessor
+from app.ai_chat import AIChat
 from app.clubhouse import local_reply, topic_for
 from app.clan_access import ClanAccess
 from app.widgets import Widgets, dispatch_widget, record, report_open_failure
@@ -34,12 +35,14 @@ from app.settings import env_snapshot, settings, settings_snapshot, validate_set
 from app.ui import format_war_message, format_raid_message, lineup_message, lineup_keyboard, war_keyboard
 from app.tags import assign_game_tag, sync_tags_daily
 from app.binding_ui import sorted_roster, roster_keyboard, available_roster
-from app.captain import is_captain, captain_report_text
+from app.captain import captain_report_text
 from app.players_ui import roster_page, roster_keyboard as players_roster_keyboard, donation_text, donation_keyboard, hall_text
 from app.profile_ui import (profile_text, profile_keyboard, detail_text, detail_keyboard,
                             delete_keyboard, progress_text, progress_keyboard, progress_changes)
 from app.polls import PollController, PollStore
 from app.operations import Operations, WarPlanStore
+from app.ai_analytics import verified_leader
+from app.cwl_planner import CwlPlanner, load_effective_plan
 from app.reminders import ReminderStore
 from app.views import home_keyboard, hub_screen, cwl_screen, warlog_screen, war_review, welcome_text
 from app.navigation import (navigator, callback_data, acknowledge, back_buttons,
@@ -53,6 +56,8 @@ logger.debug("Debug mode enabled")
 # httpx records full Telegram bot tokens in request URLs at INFO level.
 logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("httpcore").setLevel(logging.WARNING)
+# PTB debug records can contain Update objects, including private chat messages.
+logging.getLogger("telegram").setLevel(logging.WARNING)
 # Scrub Telegram bot tokens from every formatted log line and traceback.
 TOKEN_IN_URL = re.compile(r"/bot\d+:[A-Za-z0-9_-]+")
 
@@ -181,7 +186,7 @@ async def log_any_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         "Command received user_id=%s chat_id=%s text=%s",
         update.effective_user.id if update.effective_user else None,
         update.effective_chat.id if update.effective_chat else None,
-        (update.message.text or "").split(" ", 1)[0],
+        (update.message.text or "/").split(maxsplit=1)[0],
     )
 
 
@@ -197,8 +202,8 @@ def bind_cancel_keyboard() -> InlineKeyboardMarkup:
     )
 
 
-def main_menu_keyboard(user_id=None, captain=False):
-    return home_keyboard(captain)
+def main_menu_keyboard(user_id=None, captain=False, *, ai=False):
+    return home_keyboard(captain, ai=ai)
 
 
 def back_keyboard() -> InlineKeyboardMarkup:
@@ -214,6 +219,7 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         "/donate — пожертвования сезона\n"
         "/hall — зал славы клана\n"
         "/cwl — 7 войн ЛВК и место по звёздам\n"
+        "/cwlplan — соперники, составы и ротация ЛВК\n"
         "/rating [war|cwl] — рейтинг всего клана\n"
         "/ready — готовность каждого аккаунта к конкретной войне\n"
         "/lineup — сохранённые капитаном составы\n"
@@ -239,6 +245,9 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         "Личность игрока подтверждается игровым API Token; его нельзя "
         "путать с ключом разработчика."
     )
+    ai = context.application.bot_data.get("ai")
+    if ai and ai.allows(update):
+        lines += "\n\n/ai — открыть AI-чат · /ai off — завершить разговор"
     await send_or_edit_message(update, lines, parse_mode=ParseMode.HTML, reply_markup=back_keyboard())
 
 
@@ -248,6 +257,7 @@ async def sync_bot_commands(bot) -> None:
             BotCommand("war", "⚔️ Текущая война"),
             BotCommand("nextwar", "📋 Следующий состав"),
             BotCommand("cwl", "🏆 Лига CWL"),
+            BotCommand("cwlplan", "🏆 Планировщик ЛВК"),
             BotCommand("rating", "📊 Рейтинг клана"),
             BotCommand("ready", "✅ Моя готовность"),
             BotCommand("lineup", "📋 Сохранённые составы"),
@@ -261,23 +271,28 @@ async def sync_bot_commands(bot) -> None:
             BotCommand("clan", "🏰 Информация о клане"),
             BotCommand("help", "❓ Помощь")]
     await bot.set_my_commands(base)
+    private = base + [BotCommand("bind", "🔐 Добавить аккаунт"),
+                      BotCommand("accounts", "👥 Мои аккаунты"),
+                      BotCommand("weights", "📊 Веса отбора"),
+                      BotCommand("grouplink", "🔗 Ссылка в группу")]
+    ai_command = BotCommand("ai", "🤖 AI-чат")
+    if settings.ai_enabled and settings.ai_private_enabled:
+        private.append(ai_command)
     await bot.set_my_commands(
-        base + [BotCommand("bind", "🔐 Добавить аккаунт"),
-                BotCommand("accounts", "👥 Мои аккаунты"),
-                BotCommand("weights", "📊 Веса отбора"),
-                BotCommand("grouplink", "🔗 Ссылка в группу")],
+        private,
         scope=BotCommandScopeAllPrivateChats(),
     )
-    await bot.set_my_commands(
-        [BotCommand("menu", "🏠 Штаб клана"),
-         BotCommand("war", "⚔️ Текущая война"),
-         BotCommand("nextwar", "📋 Следующий состав"),
-         BotCommand("cwl", "🏆 Результаты CWL"),
-         BotCommand("rating", "📊 Рейтинг клана"),
-         BotCommand("raids", "🏛️ Рейды столицы"),
-         BotCommand("help", "❓ Помощь")],
-        scope=BotCommandScopeAllGroupChats(),
-    )
+    groups = [BotCommand("menu", "🏠 Штаб клана"),
+              BotCommand("war", "⚔️ Текущая война"),
+              BotCommand("nextwar", "📋 Следующий состав"),
+              BotCommand("cwl", "🏆 Результаты CWL"),
+              BotCommand("cwlplan", "🏆 Планировщик ЛВК"),
+              BotCommand("rating", "📊 Рейтинг клана"),
+              BotCommand("raids", "🏛️ Рейды столицы"),
+              BotCommand("help", "❓ Помощь")]
+    if settings.ai_enabled and settings.ai_group_enabled and settings.clan_group_id:
+        groups.append(ai_command)
+    await bot.set_my_commands(groups, scope=BotCommandScopeAllGroupChats())
 
 
 async def send_or_edit_message(update: Update, text: str, parse_mode=ParseMode.HTML, reply_markup=None):
@@ -339,27 +354,22 @@ async def has_captain_access(update: Update, context: ContextTypes.DEFAULT_TYPE)
     """Revalidate role on every privileged action, not just when rendering buttons."""
     if not ensure_private_chat(update) or not update.effective_user:
         return False
-    storage: BindingsStorage = context.application.bot_data["storage"]
-    bindings = storage.get_user_accounts(settings.clan_group_id or 0, update.effective_user.id)
-    if not bindings:
-        return False
-    try:
-        async with httpx.AsyncClient(timeout=settings.request_timeout_seconds) as client:
-            clan_data = await fetch_json(client, "/clan")
-        members = clan_data.get("memberList") or []
-        return any(is_captain(members, account.coc_player_tag) for account in bindings)
-    except (httpx.RequestError, httpx.HTTPStatusError):
-        return False
+    return await verified_leader(
+        user_id=update.effective_user.id, group_id=settings.clan_group_id or 0,
+        backend=fetch_for_operations, bindings_store=context.application.bot_data["storage"],
+    )
+
 
 
 async def staff(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """CoC-leadership-only actions, based on ANY of the owner's verified alts."""
     if not await has_captain_access(update, context):
-        await send_or_edit_message(update, "🛡️ Доступ только главе и соруководителям CoC.")
+        await send_or_edit_message(update, "🛡️ Нужен подтверждённый аккаунт главы или соруководителя CoC. Для проверки используй /bind #ТЕГ.")
         return
     rows = [
         [InlineKeyboardButton("⚔️ КВ · состав", callback_data="menu_nextwar"),
          InlineKeyboardButton("🏆 ЛВК · раунды", callback_data="menu_cwl")],
+        [InlineKeyboardButton("🏆 Планировщик ЛВК", callback_data="cwplan:team:0:0")],
         [InlineKeyboardButton("📈 Повышения", callback_data="staff:promotion"),
          InlineKeyboardButton("⚠️ Дисциплина", callback_data="staff:kick")],
         [InlineKeyboardButton("🎖 Бонусы CWL", callback_data="staff:bonus"),
@@ -392,9 +402,10 @@ async def staff_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     stage = (callback_data(update) or "staff:kick").split(":")[1]
     mode = "cwl" if stage == "bonus" else context.user_data.get("lineup_mode", "war")
     data = context.user_data.get("lineup_snapshot")
-    if not data or data.get("mode") != mode:
+    if stage == "bonus" or not data or data.get("mode") != mode:
         context.user_data["lineup_mode"] = mode
         context.user_data["lineup_target_stage"] = stage
+        context.args = []
         await next_war_analysis(update, context)
         return
     stage = "promotion" if stage == "promotion" else "bonus" if stage == "bonus" else "kick"
@@ -431,8 +442,9 @@ async def menu(update: Update, context: ContextTypes.DEFAULT_TYPE, *, use_widget
     greeting = html.escape(update.effective_user.first_name or "Игрок")
     text = f"🏰 <b>Штаб клана</b>\n{name}\n\nПривет, {greeting}!\n👤 Основной аккаунт: <code>{who}</code>\nВыбери раздел:"
     captain = await has_captain_access(update, context) if binding else False
+    ai = context.application.bot_data.get("ai")
     await send_or_edit_message(update, text, parse_mode=ParseMode.HTML,
-                               reply_markup=main_menu_keyboard(captain=captain))
+                               reply_markup=main_menu_keyboard(captain=captain, ai=bool(ai and ai.allows(update))))
 
 
 async def handle_private_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -699,12 +711,6 @@ async def process_binding(
     if not update.effective_user or not update.effective_message:
         return
     context.user_data["awaiting_tag"] = False
-    logger.info(
-        "Bind request received user_id=%s group_id=%s raw_tag=%s",
-        update.effective_user.id,
-        settings.clan_group_id,
-        raw_tag,
-    )
     try:
         tag = normalize_tag(raw_tag)
     except InvalidTagError:
@@ -767,7 +773,8 @@ async def process_binding(
         except InvalidTagError:
             await send_or_edit_message(update, "Этот аккаунт сейчас не состоит в нашем клане.")
             return
-    if settings.require_player_verification and not verified:
+    needs_proof = settings.require_player_verification or payload.get("role") in {"leader", "coLeader"}
+    if needs_proof and not verified:
         context.user_data["pending_coc_tag"] = tag
         context.user_data["awaiting_player_token"] = True
         await send_or_edit_message(update,
@@ -793,6 +800,7 @@ async def process_binding(
         telegram_username=update.effective_user.username,
         telegram_full_name=update.effective_user.full_name,
         created_at=now,
+        token_verified=verified,
     )
     try:
         storage.upsert_binding(binding)
@@ -1175,6 +1183,9 @@ async def menu_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     await acknowledge(update)
     action = callback_data(update)
     cancel_input_modes(context)
+    if action == "menu_ai":
+        await ai_menu(update, context)
+        return
     if action in {'menu_wars', 'menu_ratings', 'menu_community'}:
         text, keyboard = hub_screen(action[5:])
         await send_or_edit_message(update, text, reply_markup=keyboard)
@@ -1244,6 +1255,12 @@ async def bind_cancel(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
 
 async def private_text_router(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Ensure a private message is processed only once."""
+    ai = context.application.bot_data.get("ai")
+    in_wizard = any(context.user_data.get(key) for key in (
+        "awaiting_tag", "awaiting_player_token", "plan_title", "poll_draft",
+    ))
+    if ai and await ai.handle_text(update, context, allow_question=not in_wizard):
+        return
     if context.user_data.get("awaiting_tag") or context.user_data.get("awaiting_player_token"):
         await capture_tag(update, context)
     elif context.user_data.get("plan_title"):
@@ -1793,11 +1810,25 @@ async def clan_games(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
             await send_or_edit_message(update, "Не удалось выполнить действие. Попробуй ещё раз через штаб.")
 
 
-async def ai_reply_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Answer addressed group messages using live commands, local dialogue or optional providers."""
+async def group_text_router(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Route this user's session first, then retain the clubhouse's local reactions."""
+    user, message = update.effective_user, update.message
+    if not user or user.is_bot or not message or not message.text or message.sender_chat:
+        return
+    ai = context.application.bot_data["ai"]
+    if await ai.handle_text(update, context) or ai.is_ai_reply(message):
+        return
+    await clubhouse_reply_handler(update, context)
+
+
+async def ai_menu(update, context):
+    await context.application.bot_data["ai"].show(update, context)
+
+
+async def clubhouse_reply_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Answer addressed group messages with local reactions or live scores."""
     if not update.message or not update.message.text or ensure_private_chat(update):
         return
-
     text = update.message.text
 
     username = context.bot.username or os.getenv("BOT_USERNAME", "")
@@ -1815,34 +1846,7 @@ async def ai_reply_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         else:
             await war(update, context)
         return
-    reply = None
-    if topic == "general" and question:
-        reply = await generated_clubhouse_reply(question)
-    await update.message.reply_text(reply or local_reply(topic, context.chat_data))
-
-
-async def generated_clubhouse_reply(question):
-    prompt = ("Ты дежурный штаба клана Clash of Clans. Отвечай по делу, на языке собеседника, "
-              "в одной-двух фразах. Сарказм и редкое крепкое слово уместны про игру и про себя. "
-              "Не унижай людей. У тебя нет доступа к счёту, составу или персональной статистике.")
-    providers = (("GROQ_API_KEY", "https://api.groq.com/openai/v1/chat/completions", "llama-3.3-70b-versatile"),
-                 ("OPENAI_API_KEY", "https://api.openai.com/v1/chat/completions", "gpt-4o-mini"))
-    for variable, url, model in providers:
-        key = os.getenv(variable)
-        if not key:
-            continue
-        try:
-            async with httpx.AsyncClient(timeout=min(8, settings.request_timeout_seconds)) as client:
-                response = await client.post(url, headers={"Authorization": f"Bearer {key}"},
-                    json={"model": model, "messages": [{"role":"system","content":prompt},
-                          {"role":"user","content":question}], "max_tokens":160})
-                response.raise_for_status()
-                reply = response.json()["choices"][0]["message"]["content"]
-                if isinstance(reply, str) and reply.strip():
-                    return reply.strip()[:1200]
-        except (httpx.HTTPError, ValueError, TypeError, KeyError, IndexError) as exc:
-            logger.info("Clubhouse provider %s unavailable (%s)", model, type(exc).__name__)
-    return None
+    await update.message.reply_text(local_reply(topic, context.chat_data))
 
 
 async def show_owned_progress(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -1909,14 +1913,14 @@ async def growth_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     await show_owned_progress(update, context)
 
 
-async def cwl(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+async def cwl(update: Update, context: ContextTypes.DEFAULT_TYPE, *, view="table", number=0) -> None:
     if not update.message and not update.callback_query:
         return
     try:
         async with httpx.AsyncClient(timeout=max(45, settings.request_timeout_seconds)) as client:
             payload = await fetch_json(client, "/cwl")
-        context.user_data['cwl_snapshot'] = payload
-        text, keyboard = cwl_screen(payload)
+        text, keyboard = cwl_screen(payload, number if view == "round" else 0,
+                                    view=view, page=number)
         await send_or_edit_message(update, text, reply_markup=keyboard)
     except (httpx.HTTPStatusError, httpx.RequestError):
         logger.warning("CWL service unavailable")
@@ -1974,13 +1978,14 @@ async def next_war_analysis(update: Update, context: ContextTypes.DEFAULT_TYPE) 
         context.user_data["lineup_snapshot"] = data
         captain = await has_captain_access(update, context)
         stage = context.user_data.pop("lineup_target_stage", "main")
+        page = context.user_data.pop("lineup_target_page", 0)
         context.user_data["lineup_stage"] = stage
-        context.user_data["lineup_origin"] = (stage, 0)
+        context.user_data["lineup_origin"] = (stage, page)
         if stage in {"kick","promotion","bonus"} and not captain:
             stage = "main"
         await send_or_edit_message(
-            update, lineup_message(data, stage), parse_mode=ParseMode.HTML,
-            reply_markup=lineup_keyboard(stage, data=data, captain=captain),
+            update, lineup_message(data, stage, page), parse_mode=ParseMode.HTML,
+            reply_markup=lineup_keyboard(stage, page, data, captain=captain),
         )
     except (httpx.HTTPStatusError, httpx.RequestError):
         logger.warning("Lineup backend unavailable")
@@ -2036,6 +2041,13 @@ async def lineup_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         )
         return
     page = max(0, min(50, int(page_raw)))
+    if stage == "bonus":
+        context.user_data["lineup_mode"] = "cwl"
+        context.user_data["lineup_target_stage"] = stage
+        context.user_data["lineup_target_page"] = page
+        context.args = []
+        await next_war_analysis(update, context)
+        return
     if stage == "player":
         snapshot["playerOrigin"] = context.user_data.get("lineup_origin", ("ranking", 0))
     else:
@@ -2049,13 +2061,8 @@ async def lineup_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
 
 async def cwl_callback(update, context):
     await acknowledge(update)
-    data = context.user_data.get('cwl_snapshot')
-    if data is None:
-        await cwl(update, context)
-        return
     _, action, number = callback_data(update).split(':')
-    text, keyboard = cwl_screen(data, int(number) if action == 'round' else 0)
-    await send_or_edit_message(update, text, reply_markup=keyboard)
+    await cwl(update, context, view=action, number=int(number))
 
 
 async def war_history(update, context):
@@ -2164,6 +2171,7 @@ def callback_routes(context):
         (r'village:(list|detail|help):[0-9]+', village_strength),
         (r'pick:(manual|page|player):[0-9]+', roster_callback),
         (r'menu_[a-z]+', menu_callback),
+        (r'ai:(start|stop|(?:page|pick):[0-9]+)', context.application.bot_data['ai'].callback),
         (r'players:(view|page|hall|donate):[0-9]+|players:(heroes|equipment):[0-9]+:[0-9]+', players_callback),
         (r'acct:(list|view|primary|delete|confirm|progress):[0-9]+|acct:(heroes|equipment):[0-9]+:[0-9]+', account_callback),
         (r'inspect:view:0|inspect:(heroes|equipment):0:[0-9]+', inspect_callback),
@@ -2173,7 +2181,9 @@ def callback_routes(context):
         (r'lineup:(main|bench|ranking|filters|size|teamsize|details|about|player|refresh|inactive|optout|needs_review|cwl_review|twinks|kick|promotion|bonus|weights):[0-9]+|lineup:mode:(war|cwl)', lineup_callback),
         (r'poll:(done|time|add|remove|publish|cancel|duration:[0-9]+)', context.application.bot_data['polls'].callback),
         (r'poll:list:[0-9]+|poll:view:[0-9]+:[0-9]+', context.application.bot_data['polls'].browse),
-        (r'cwl:(table|round):[0-9]+', cwl_callback),
+        (r'cwl:(table|round|players|history):[0-9]+', cwl_callback),
+        (r'cwplan:(schedule|enemy|team|rotation|rewards|fullrewards):[0-7]:[0-9]{1,2}', context.application.bot_data['cwl_planner'].callback),
+        (r'cwedit:(list|pick|set):[0-7]:[0-9]{1,2}:[A-Za-z0-9#_-]+', context.application.bot_data['cwl_planner'].edit_callback),
         (r'warlog:list:[0-9]+|warlog:view:[0-9]+:[0-9]+', warlog_callback),
         (r'ops:.*', context.application.bot_data['operations'].callback),
     ]
@@ -2201,6 +2211,12 @@ async def widget_mode(update, context):
 
 def register_handlers(application):
     """The same complete route registry is used in production and offline UI checks."""
+    planner = CwlPlanner(application.bot_data["storage"].db_path, send_or_edit_message, verified_leader, normalize_tag)
+    application.bot_data["cwl_planner"] = planner
+    if "ai" not in application.bot_data:
+        application.bot_data["ai"] = AIChat(
+            settings, fetch_for_operations, application.bot_data["storage"], load_effective_plan,
+        )
     application.add_handler(TypeHandler(Update, dispatch_widget), group=-3)
     application.add_handler(CommandHandler(["classic", "widgets"], widget_mode))
     application.add_handler(CommandHandler("strength", village_strength))
@@ -2210,6 +2226,7 @@ def register_handlers(application):
     application.add_handler(MessageHandler(filters.COMMAND, log_any_command), group=-1)
     application.add_handler(CommandHandler("start", start))
     application.add_handler(CommandHandler("menu", menu))
+    application.add_handler(CommandHandler("ai", application.bot_data["ai"].command))
     application.add_handler(CommandHandler("help", help_command))
     application.add_handler(CommandHandler("clan", clan))
     application.add_handler(CommandHandler("topplayers", top_players))
@@ -2219,6 +2236,9 @@ def register_handlers(application):
     application.add_handler(CommandHandler("war", war))
     application.add_handler(CommandHandler("nextwar", next_war_analysis))
     application.add_handler(CommandHandler("cwl", cwl))
+    application.add_handler(CommandHandler(["cwlplan", "strategy"], planner.command))
+    application.add_handler(CommandHandler("cwlfix", planner.fix))
+    application.add_handler(CommandHandler("cwlready", planner.ready))
     application.add_handler(CommandHandler("rating", clan_rating))
     application.add_handler(CommandHandler("ready", readiness))
     application.add_handler(CommandHandler("lineup", operations))
@@ -2251,10 +2271,8 @@ def register_handlers(application):
         group=0,
     )
 
-    # AI mention handler: replies when the bot is mentioned or replied-to (group=2 to run last)
     application.add_handler(
-        MessageHandler(filters.TEXT & ~filters.COMMAND & filters.ChatType.GROUPS, ai_reply_handler),
-        group=2,
+        MessageHandler(filters.TEXT & ~filters.COMMAND & filters.ChatType.GROUPS, group_text_router),
     )
     application.add_handler(MessageHandler(filters.StatusUpdate.NEW_CHAT_MEMBERS, verify_new_members))
     application.add_error_handler(handle_handler_exception)
@@ -2347,6 +2365,7 @@ async def main() -> None:
         await asyncio.Event().wait()
     finally:
         await application.updater.stop()
+        await application.bot_data["ai"].close()
         await application.stop()
         await application.bot_data["widgets"].close()
         await application.bot_data["clan_access"].client.aclose()

@@ -25,7 +25,7 @@ def update(user, chat=None):
 
 def q(token, rev=0, owner=7, message=10):
     return {
-        "id": str(time.monotonic_ns()),
+        "id": f"{owner}:{token}:{rev}:{message}",
         "from": {"id": owner},
         "chat": {"id": owner, "type": "private"},
         "message_id": message,

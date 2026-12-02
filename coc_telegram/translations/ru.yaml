@@ -25,3 +25,29 @@ configuration:
     name: Тайм-аут запроса (сек)
   debug:
     name: Отладочный журнал
+  ai_enabled:
+    name: Включить локальный AI
+  ai_private_enabled:
+    name: Разрешить AI в личных чатах
+  ai_group_enabled:
+    name: Разрешить AI в указанной группе клана
+  ai_base_url:
+    name: Базовый URL API Lemonade
+  ai_model:
+    name: ID модели в Lemonade
+  ai_api_key:
+    name: Ключ API Lemonade
+  ai_system_prompt:
+    name: Дополнительные инструкции по стилю AI
+  ai_profanity_level:
+    name: Уровень мата в AI (0–3)
+  ai_timeout_seconds:
+    name: Тайм-аут ответа AI (сек)
+  ai_history_limit:
+    name: Длина истории AI (пар сообщений)
+  ai_context_chars:
+    name: Максимальный размер контекста AI (символов)
+  ai_max_parallel:
+    name: Максимум одновременных запросов к AI
+  ai_requests_per_minute:
+    name: Лимит AI-запросов участника в минуту

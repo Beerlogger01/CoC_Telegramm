@@ -6,6 +6,7 @@ import asyncio
 from types import SimpleNamespace
 
 from app import bot as bot_module
+from app.settings import settings
 from app.bindings_storage import Binding, BindingsStorage
 
 
@@ -24,7 +25,7 @@ def binding(tag: str, owner: int = 777) -> Binding:
     return Binding(
         telegram_user_id=owner, group_id=-1001, coc_player_tag=tag,
         telegram_username="member", telegram_full_name="Player",
-        created_at="2026-11-05T12:00:00Z",
+        created_at="2026-11-05T12:00:00Z", token_verified=True,
     )
 
 
@@ -35,6 +36,13 @@ def setup(monkeypatch, tmp_path, roster):
         SimpleNamespace(clan_group_id=-1001, request_timeout_seconds=15),
     )
     monkeypatch.setattr(bot_module.httpx, "AsyncClient", StubHTTPClient)
+    monkeypatch.setattr(settings, "coc_clan_tag", "#CLAN")
+
+    async def current_roster(path):
+        assert path == "/clan?fresh=true"
+        return {"tag": "#CLAN", "memberList": roster, "members": len(roster)}
+
+    monkeypatch.setattr(bot_module, "fetch_for_operations", current_roster)
 
     async def fake_fetch(client, url):
         assert url == "/clan"

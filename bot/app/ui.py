@@ -245,7 +245,7 @@ def lineup_message(data: dict, stage: str = "main", page: int = 0) -> str:
             "Уровень опыта — косвенный признак развития, не точная оценка обороны: "
             "уровни зданий API не передаёт. Лига и звание — дополнительные сигналы.\n"
             "ЛВК всегда 15 × 15; размер КВ можно выбрать.\n"
-            "⚠️ Последний вход НЕ передаётся CoC API. Ручная отметка руководства отдельно "
+            "Ручная отметка руководства хранится отдельно "
             "от реальной API-статистики. Все дисциплинарные решения принимает человек."
         )
     if stage == "player":
@@ -254,10 +254,10 @@ def lineup_message(data: dict, stage: str = "main", page: int = 0) -> str:
         m = members[page]
         hist = m.get("history") or {}
         cwl = m.get("cwlHistory") or {}
+        current_cwl = m.get("cwlCurrent")
         pref = {"in": "🟢 Согласен", "out": "🔴 Отказ", "unknown": "❔ Неизвестно"}.get(
             m.get("warPreference"), "❔ Неизвестно")
         age = m.get("lastSeenHoursAgo")
-        last = f"По отметке руководства {age / 24:.1f} дн. назад" if age is not None else "Неизвестно (API не передаёт)"
         score = m.get("selectionScore")
         rank = f"{score:.1f}" if isinstance(score, (int,float)) else "н/д"
         role = {"leader": "Глава", "coLeader": "Соруководитель",
@@ -274,13 +274,16 @@ def lineup_message(data: dict, stage: str = "main", page: int = 0) -> str:
             f"Сравнимых TH: {m.get('townHallPeers','н/д')}",
             f"Сила для {mode}: {m.get('combatStrength', 'н/д')}",
             f"Участие в КВ/ЛВК (CoC): {pref}",
-            f"Последний вход: {last}",
+            *([f"Отметка руководства: {age / 24:.1f} дн. назад"] if age is not None else []),
             f"Обычные КВ: {hist.get('wars', 0)} войн · {hist.get('attacksUsed', 0)}/{hist.get('attacksPossible', 0)} атак",
-            f"Качество атак (равные/сильнее): {hist.get('threeStarsEqualOrHigher', 0)} триплов",
-            f"ЛВК: {cwl.get('wars', 0)} раундов · {cwl.get('attacksUsed', 0)}/{cwl.get('attacksPossible', 0)} атак",
+            f"Качество атак КВ: {hist.get('qualityPct') if hist.get('qualityPct') is not None else 'нет данных'}",
+            f"История ЛВК: {cwl.get('wars', 0)} раундов · {cwl.get('attacksUsed', 0)}/{cwl.get('attacksPossible', 0)} атак",
+            f"Качество атак ЛВК: {cwl.get('qualityPct') if cwl.get('qualityPct') is not None else 'нет данных'}",
             f"Пропусков войн подряд: {m.get('missedWarsInARow', 0)}",
             f"Донат: {m.get('donations', 0)} · Рейд-золото: {m.get('raidLoot') if m.get('raidLoot') is not None else 'нет данных'}",
         ]
+        if current_cwl:
+            rows.append("Текущая ЛВК · " + cwl_player_progress(current_cwl))
         rows.append("\n<b>Из чего сложился балл</b>")
         labels = {"strength": "Сила", "discipline": "Дисциплина", "quality": "Качество атак", "role": "Звание"}
         for key, value in (m.get("scoreComponents") or {}).items():
@@ -307,6 +310,17 @@ def lineup_message(data: dict, stage: str = "main", page: int = 0) -> str:
     per_page = 8 if stage in {"kick", "inactive", "cwl_review"} else 15
     offset = page_index(page, len(subset), per_page) * per_page
     rows = [header, f"<b>{titles.get(stage,'Рейтинг')}</b> · {len(subset)}"]
+    if stage == "bonus":
+        season = data.get("cwlSeason") or {}
+        if season.get("apiSeason"):
+            rows.append(f"Сезон {html.escape(str(season['apiSeason']))}")
+        if season.get("state") == "notInWar":
+            rows.append("Ожидаем следующую ЛВК.")
+        elif season.get("state") == "unavailable" or season.get("partial"):
+            rows.append("Данные текущей ЛВК неполные. Список появится после подтверждения её раундов.")
+        else:
+            rows.append("Критерии ЛВК · от 3 завершённых раундов без пропусков, качество атак от 75%.")
+        rows.append("8 звёзд дают полную основную награду. Дополнительные медали распределяет руководство.")
     if not subset:
         empty = {"main": "Пока нет допущенных игроков. Проверь согласие в CoC и категории.",
                  "bench": "Все допущенные игроки уже поместились в состав.",
@@ -315,13 +329,19 @@ def lineup_message(data: dict, stage: str = "main", page: int = 0) -> str:
                  "cwl_review": "В наблюдаемых завершённых раундах пропусков не найдено.",
                  "twinks": "Подтверждённых дополнительных аккаунтов пока нет.",
                  "kick": "Игроков, требующих проверки дисциплины по этим критериям, нет."}
-        rows.append(empty.get(stage, "Пока нет подтверждённых кандидатов либо ещё недостаточно истории."))
+        if stage != "bonus":
+            rows.append(empty.get(stage, "Пока нет подтверждённых кандидатов либо ещё недостаточно истории."))
         if stage == "inactive":
             rows.append("Список определяется по ручной отметке руководителя, НЕ по API.")
-        if stage == "bonus":
-            rows.append("Нужны завершённые раунды ЛВК с сохранёнными атаками. Пустой список не ошибка.")
     for i, p in enumerate(subset[offset:offset + per_page], offset + 1):
         label = html.escape(str(p.get("name") or "?")[:35])
+        if stage == "bonus":
+            current = p.get("cwlCurrent") or {}
+            rows.append(f"{i}. <b>{label}</b> · " + cwl_player_progress(current))
+            quality = current.get("qualityPct")
+            if quality is not None:
+                rows.append(f"   Качество атак в завершённых раундах: {quality:g}%")
+            continue
         rank = p.get("selectionScore")
         display = f"{rank:.1f}" if isinstance(rank, (int,float)) else "н/д"
         hist = (p.get("cwlHistory") if data.get("mode") == "cwl" else p.get("history")) or {}
@@ -343,19 +363,44 @@ def lineup_message(data: dict, stage: str = "main", page: int = 0) -> str:
     return bounded_lines(rows)
 
 
+def cwl_star_value(row: dict, partial=False) -> str:
+    stars = row.get("stars")
+    if type(stars) is not int or stars < 0:
+        return "н/д"
+    return f"{'≥' if partial or row.get('partial') else ''}{stars}/8"
+
+
+def cwl_player_progress(row: dict, partial=False) -> str:
+    partial = partial or row.get("partial")
+    lines = [f"Звёзды текущей ЛВК: {cwl_star_value(row, partial)}"]
+    if partial:
+        lines.append("учтены доступные раунды")
+    for field, label in (("playedRounds", "сыграно"), ("missedAttacks", "пропуски"),
+                         ("wars", "назначений завершено")):
+        if row.get(field) is not None:
+            lines.append(f"{label} {'≥' if partial else ''}{row[field]}")
+    return " · ".join(lines)
+
+
 def format_cwl_message(data: dict) -> str:
     rounds = data.get("rounds") or []
+    if data.get("state") == "unavailable":
+        return "🏆 <b>Лига клановых войн</b>\nДанные текущей ЛВК пока недоступны."
     if data.get("state") == "notInWar" and not rounds:
-        return "🏆 <b>Лига клановых войн</b>\nСейчас нет доступных раундов CWL."
+        return "🏆 <b>Лига клановых войн</b>\nОжидаем следующую ЛВК."
     lines = ["🏆 <b>Лига клановых войн · CWL</b>",
              f"Раундов в группе: {data.get('scheduledRounds', '?')}",
              f"Доступно наших войн: {data.get('observedRounds', 0)} / 7",
              f"⭐ Всего наших звёзд: {data.get('totalStars', 0)} "
-             f"(атаки {data.get('attackStars', 0)} + бонус {data.get('winBonus', 0)})",
+             f"(атаки {data.get('attackStars', 0)} + за победы {data.get('winBonus', 0)})",
              f"Место сейчас по общим звёздам: {data.get('currentPlace') or 'нет данных'}" +
              (" (предварительно, неполные данные)" if not data.get('standingsComplete') else ""),
              f"✅ {data.get('wins', 0)} побед · 🤝 {data.get('draws', 0)} ничьих · ❌ {data.get('losses', 0)} поражений",
              ""]
+    if data.get("season"):
+        lines.insert(1, f"Сезон {html.escape(str(data['season']))}")
+    if data.get("state") == "preparation" and not data.get("observedRounds"):
+        lines.insert(1, "Ожидаем первые раунды сезона.")
     table = data.get("standings") or []
     if table:
         lines.append("<b>Таблица по общим звёздам</b>")
@@ -365,7 +410,8 @@ def format_cwl_message(data: dict) -> str:
         if not data.get("standingsComplete"):
             lines.append(f"⚠️ Неполные данные результатов или разрушения. Не загружено войн: {data.get('missingWars', '?')}. Место предварительное.")
         lines.append("")
-    results = {"win": "✅ Победа", "draw": "🤝 Ничья", "loss": "❌ Поражение", "pending": "⏳ Не завершена"}
+    results = {"win": "✅ Победа", "draw": "🤝 Ничья", "loss": "❌ Поражение",
+               "pending": "⏳ Не завершена", "unknown": "Результат уточняется"}
     for index, war in enumerate(rounds[-10:], start=max(1, len(rounds) - 9)):
         lines.append(f"<b>{war.get('roundNumber', index)}. {html.escape(str(war.get('enemy') or '?'))}</b> · {results.get(war.get('result'), '⏳')}")
         lines.append(f"⭐ {war.get('stars', 0)} : {war.get('enemyStars', 0)} · {game_time(war.get('startTime'))}")

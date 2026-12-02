@@ -23,6 +23,7 @@ MODE_WEIGHTS = {
 }
 ROLE_SCORE = {"leader": 65.0, "coLeader": 60.0, "admin": 55.0, "member": 50.0}
 PREFS = ("in", "out", "unknown")
+RATING_FORMULA_VERSION = 1
 
 
 def utc_now() -> datetime:
@@ -142,6 +143,18 @@ class SelectionStore:
                          (clan_tag,player_tag,value,reported_by,utc_now().isoformat()))
 
 
+def cwl_bonus_candidates(players: list[dict]) -> list[dict]:
+    candidates = []
+    for player in players:
+        stats = player.get("cwlCurrent") or {}
+        quality = stats.get("qualityPct")
+        if (stats.get("seasonId") and not stats.get("partial") and int(stats.get("wars") or 0) >= 3
+                and stats.get("missedAttacks") == 0 and quality is not None and quality >= 75):
+            candidates.append(player)
+    return sorted(candidates, key=lambda player: (-player["cwlCurrent"]["qualityPct"],
+                  -(player["cwlCurrent"].get("completedStars") or 0), player.get("tag") or ""))
+
+
 def score_and_categorize(
     ranking: list[dict], weights: dict[str, float], prefs: dict[str, dict],
     mode: str = "war", now: datetime | None = None, size: int = 15,
@@ -213,20 +226,21 @@ def score_and_categorize(
             warnings.append("Неизвестно согласие из профиля CoC")
         if mode == "cwl" and p.get("missedThisCWL"):
             warnings.append("Пропущен раунд текущей ЛВК: уточнить причину и готовность; решение за руководством")
-        if hours_idle is None:
-            warnings.append("Последний вход недоступен через официальный API")
         if count < 3:
             warnings.append("Недостаточно наблюдаемых завершённых войн для устойчивой оценки")
         streak = int(p.get("missedWarsInARow") or 0)
         promotion = promotion_score(p, max_donations, max_raid)
+        used = int(record.get("attacksUsed") or 0)
+        known_targets = int(record.get("knownTargetAttacks") or 0)
         p.update({
             "selectionScore": score, "scoreWeights": dict(weights),
             "scoreComponents": components, "relativeStrength": strength["relativeStrength"],
             "townHallStrength": th_strength, "combatStrength": combat_strength,
             "strengthCoverage": strength["strengthCoverage"],
             "townHallPeers": strength["townHallPeers"],
-            "confidence": "high" if count >= 5 and strength["strengthCoverage"] > 0 else
-                          "medium" if count >= 3 else "low",
+            "confidence": "high" if count >= 8 and used >= 8 and known_targets >= .8 * used
+                          and strength["strengthCoverage"] >= 60 else
+                          "medium" if count >= 3 and known_targets >= 3 else "low",
             "cwlPreference": preference, "lastSeenManual": prefs_for_tag.get("lastSeenManual"),
             "lastSeenHoursAgo": round(hours_idle, 1) if hours_idle is not None else None,
             "lastSeenSource": "reported_by_leadership" if manual_dt else "unavailable",
@@ -247,12 +261,6 @@ def score_and_categorize(
             promotion["score"] is not None and promotion["score"] >= 75 and
             promotion["coverage"] >= 50 and available != "inactive" and streak == 0):
             groups["promotion"].append(p)
-        cwl = p.get("cwlHistory") or {}
-        if (int(cwl.get("wars") or 0) >= 3
-            and int(cwl.get("missedAttacks") or 0) == 0
-            and cwl.get("qualityPct") is not None
-            and float(cwl["qualityPct"]) >= 75):
-            groups["bonus"].append(p)
         if p.get("ownerAccountCount", 0) > 1:
             groups["twinks"].append(p)
         if mode == "cwl" and p.get("missedThisCWL"):
@@ -268,7 +276,7 @@ def score_and_categorize(
             groups[p["eligibility"]].append(p)
     groups["kick"].sort(key=lambda p: (p["selectionScore"], p.get("name") or ""))
     groups["promotion"].sort(key=lambda p: -(p["contributionScore"].get("score") or 0))
-    groups["bonus"].sort(key=lambda p: -(p.get("cwlHistory", {}).get("qualityPct") or 0))
+    groups["bonus"] = cwl_bonus_candidates(full)
     rating = sorted(full, key=lambda p: (-p["selectionScore"], -int(p.get("townHallLevel") or 0),
                                           str(p.get("tag") or "")))
     for place, p in enumerate(rating, 1):
@@ -279,5 +287,5 @@ def score_and_categorize(
         "recommendedLineup": full, "recommendedSize": min(size, len(groups["main"])),
         "allPlayers": full,
         "selectionNote": "Согласие CoC — обязательное условие для КВ и ЛВК. "
-                         "Последний вход только из ручной отметки; автоматических киков нет.",
+                         "Дисциплинарные решения принимает руководство.",
     }

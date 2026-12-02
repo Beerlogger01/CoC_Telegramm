@@ -82,10 +82,10 @@ def defense(wars, clan_tag):
             own, enemy = enemy, own
         if own.get("tag") != clan_tag:
             continue
-        defenders = {m["tag"]: m for m in own.get("members", []) if m.get("tag")}
+        defenders = {m["tag"]: m for m in own.get("members") or [] if m.get("tag")}
         seen = set()
-        for attacker in enemy.get("members", []):
-            for attack in attacker.get("attacks", []):
+        for attacker in enemy.get("members") or []:
+            for attack in attacker.get("attacks") or []:
                 key = (
                     attacker.get("tag"),
                     attack.get("order"),
@@ -95,7 +95,8 @@ def defense(wars, clan_tag):
                     continue
                 seen.add(key)
                 target = defenders[attack["defenderTag"]]
-                a, d = attacker.get("townhallLevel"), target.get("townhallLevel")
+                a = attacker.get("townhallLevel", attacker.get("townHallLevel"))
+                d = target.get("townhallLevel", target.get("townHallLevel"))
                 stars, destruction = (
                     attack.get("stars"),
                     attack.get("destructionPercentage"),

@@ -57,3 +57,14 @@ def test_progress_and_accounts_are_fully_paginated():
     assert 'Item &lt;44&gt;' in progress_text(data,'Lex',30,2)
     assert 'Item &lt;0&gt;' not in progress_text(data,'Lex',30,2)
     assert 'growth:page:2' in str(progress_keyboard(profiles,24,30,1,3))
+
+
+def test_metric_details_show_measured_and_adjusted_values_only_for_observed_wars():
+    row = {"discipline": 100, "attackQuality": 80, "ratingScore": 82.1, "confidence": "medium",
+           "sample": {"wars": 7, "attacks": 7, "assignments": 7}, "components": {"discipline": 85, "quality": 71}}
+    response = {"metricSeries": [{"day": "2026-12-01", "metrics": {"war": {}, "cwl": row, "activity": {
+        "interval": {"from": "2026-11-28", "to": "2026-12-01", "increases": {"warStars": 2}}}}}]}
+    text = progress_text(response, "Lex", 7, details=True)
+    assert "ЛВК · дисциплина 7/7 = 100% · в рейтинге 85" in text
+    assert "ЛВК · качество атак 80% · в рейтинге 71" in text
+    assert "КВ · дисциплина" not in text and "военные звёзды +2" in text

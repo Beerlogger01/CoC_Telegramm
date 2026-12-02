@@ -16,3 +16,14 @@ def test_start_uses_real_bot_username_not_placeholder():
     code = (Path(__file__).parents[1] / "app" / "bot.py").read_text()
     assert "@bot_username" not in code
     assert "@{context.bot.username}" in code
+
+
+def test_new_greeting_is_used_and_escapes_player_name(monkeypatch):
+    from app.phrases import WELCOME as phrases
+    import app.views as views
+
+    monkeypatch.setattr(views.random, "choice", lambda choices: choices[-1])
+    text, chosen = welcome_text("<a href='tg://user?id=1'>Игрок</a>", "<Игрок>", "#P0")
+    assert chosen == phrases[-1]
+    assert "забыл проверить крепость" in text
+    assert "&lt;Игрок&gt;" in text

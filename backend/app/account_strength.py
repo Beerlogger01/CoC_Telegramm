@@ -43,7 +43,8 @@ def _measure_component(items):
     return (math.fsum(ratios) / len(ratios), roster) if ratios else (None, [])
 
 
-def _measure(profile):
+def measure_with_basis(profile):
+    """Return the index and its comparable unit roster and level ceilings."""
     troops = profile.get("troops")
     army = (
         [
@@ -106,11 +107,11 @@ def _measure(profile):
 
 
 def evaluate(profile):
-    return _measure(profile)[0]
+    return measure_with_basis(profile)[0]
 
 
 def rank(profiles):
-    measured = [_measure(p) for p in profiles]
+    measured = [measure_with_basis(p) for p in profiles]
     rows = [row for row, _ in measured]
     for row, signature in measured:
         # Across TH levels compare all observed development dimensions directly.

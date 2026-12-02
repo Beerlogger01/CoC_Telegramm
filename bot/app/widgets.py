@@ -277,6 +277,7 @@ class Widgets:
                     "staff": handlers.staff,
                     "bind": handlers.bind,
                     "accounts": handlers.accounts,
+                    "ai": handlers.ai_menu,
                 }
                 update = Update.de_json(
                     {

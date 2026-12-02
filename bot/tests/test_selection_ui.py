@@ -28,7 +28,8 @@ def test_weight_table_and_mode():
 def test_manual_last_seen_is_distinct_from_api():
     data=_roster()
     assert "по ручной отметке" in lineup_message(data,"inactive").lower()
-    assert "Неизвестно (API не передаёт)" in lineup_message(data,"player",0)
+    assert "Последний вход" not in lineup_message(data,"player",0)
+    assert "Отметка руководства" in lineup_message(data,"player",1)
 
 
 def test_moderation_categories_hidden_without_captain():

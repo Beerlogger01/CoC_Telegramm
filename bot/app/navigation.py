@@ -28,6 +28,14 @@ def callback_data(update) -> str:
     )
 
 
+def screen_key(update):
+    key = (update.effective_chat.id, update.effective_user.id)
+    message = getattr(update, "effective_message", None)
+    if getattr(message, "is_topic_message", False):
+        return (*key, message.message_thread_id)
+    return key
+
+
 def page_index(page: int, count: int, size: int) -> int:
     return max(0, min(int(page), max(0, (count - 1) // size)))
 
@@ -79,7 +87,7 @@ class Screen:
 class Navigator:
     def __init__(self, ttl=1800, capacity=2000):
         self.ttl, self.capacity = ttl, capacity
-        self.screens: OrderedDict[int, Screen] = OrderedDict()
+        self.screens: OrderedDict[tuple, Screen] = OrderedDict()
 
     def reset(self):
         self.screens.clear()
@@ -87,8 +95,8 @@ class Navigator:
     async def render(self, update, text, parse_mode=ParseMode.HTML, reply_markup=None):
         if not update.effective_user or not update.effective_chat:
             return None
-        owner, chat_id = update.effective_user.id, update.effective_chat.id
-        key = (chat_id, owner)
+        chat_id = update.effective_chat.id
+        key = screen_key(update)
         old = self.screens.get(key)
         target = (
             update.callback_query.message
@@ -170,7 +178,7 @@ class Navigator:
             await vote_handler(update, context)
             return
         parts = raw.split(":", 2)
-        screen = self.screens.get((update.effective_chat.id, update.effective_user.id))
+        screen = self.screens.get(screen_key(update))
         valid = (
             len(parts) == 3
             and parts[0] == "ui"

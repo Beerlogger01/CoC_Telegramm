@@ -262,3 +262,20 @@ def test_widget_reply_is_not_queued_behind_legacy_handler():
         await first
 
     asyncio.run(run())
+
+
+def test_cwl_reward_widget_preserves_unknown_and_partial_stars(tmp_path):
+    async def run():
+        widget = Widgets(tmp_path / "widgets.db", SimpleNamespace(get_user_accounts=lambda *a: []))
+        try:
+            widget.fetch = AsyncMock(return_value={"partial": True, "playerProgress": {
+                "#1": {"name": "Lex", "stars": 9}, "#2": {"name": "Алекс"}}})
+            raw, routes = await widget.data({"s": "cwl_rewards"}, 7, "a" * 12, 2)
+            card = json.loads(raw)
+            assert card["t"] == "Звёзды текущей ЛВК"
+            assert card["r"] == [["Lex", "", "≥9/8"], ["Алекс", "", "н/д"]]
+            assert any(r["s"] == "cwl" for r in routes.values())
+        finally:
+            await widget.close()
+
+    asyncio.run(run())

@@ -9,10 +9,11 @@ import httpx
 from app.cache import TTLCache
 
 from app.cache import get_cached_json, set_cached_json
+from app.cwl_seasons import GROUP_STATES, belongs_to, deduplicate, group_identity, group_matches_clan, round_tags, war_key
 from app.settings import settings
 from app.war_history import WarHistory, summarize_wars
-from app.selection import SelectionStore, score_and_categorize
-from app.war_metrics import missed_war_streak, missed_current_cwl
+from app.selection import SelectionStore, cwl_bonus_candidates, score_and_categorize
+from app.war_metrics import missed_war_streak
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +56,14 @@ def encode_tag(tag: str) -> str:
     return normalize_tag(tag).replace("#", "%23")
 
 
+def _cache_ttl(key: str, payload: dict) -> int:
+    if key.startswith("cwl:"):
+        return min(settings.cache_ttl_seconds, 20)
+    if key.startswith("cwl-war:") and payload.get("state") != "warEnded":
+        return min(settings.cache_ttl_seconds, 60)
+    return settings.cache_ttl_seconds
+
+
 async def fetch_with_cache(client, redis, cache_key, url, *, recover_key=True):
     async def load():
         async with redis.outbound:
@@ -95,7 +104,7 @@ async def _fetch_with_cache(
             response = await client.get(url)
             if response.status_code == 200:
                 payload = response.json()
-                await set_cached_json(redis, cache_key, payload, settings.cache_ttl_seconds)
+                await set_cached_json(redis, cache_key, payload, _cache_ttl(cache_key, payload))
                 return payload
         raise ForbiddenError("Forbidden (IP not whitelisted or token invalid)")
     if response.status_code == 429:
@@ -106,7 +115,7 @@ async def _fetch_with_cache(
         raise RuntimeError("CoC API error")
 
     payload = response.json()
-    await set_cached_json(redis, cache_key, payload, settings.cache_ttl_seconds)
+    await set_cached_json(redis, cache_key, payload, _cache_ttl(cache_key, payload))
     return payload
 
 
@@ -138,15 +147,12 @@ async def get_league_wars(
     url = f"{settings.coc_api_base}/clans/{encode_tag(clan_tag)}/currentwar/leaguegroup"
     try:
         group = await fetch_with_cache(client, redis, f"cwl:{clan_tag}", url)
-    except (NotFoundError, ForbiddenError):
+    except NotFoundError:
         return {"state": "notInWar"}, []
-    tags: list[str] = []
-    round_numbers = {}
-    for number, round_data in enumerate(group.get("rounds", []), 1):
-        for tag in round_data.get("warTags", []):
-            if tag and tag != "#0" and tag not in tags:
-                tags.append(tag)
-                round_numbers[tag] = number
+    if not group_matches_clan(group, clan_tag):
+        return {"state": "unavailable"}, []
+    round_numbers = round_tags(group)
+    season_id, _, _ = group_identity(group, round_numbers)
     # CWL normally has at most 28 wars in an eight-clan group.
     semaphore = asyncio.Semaphore(4)
 
@@ -157,40 +163,140 @@ async def get_league_wars(
                     client, redis, f"cwl-war:{tag}",
                     f"{settings.coc_api_base}/clanwarleagues/wars/{encode_tag(tag)}",
                 )
-                teams = (data.get("clan") or {}, data.get("opponent") or {})
-                return {**data, "_warTag": tag, "_round": round_numbers[tag]} if include_all or any(team.get("tag") == clan_tag for team in teams) else None
-            except (NotFoundError, RateLimitError, ForbiddenError, RuntimeError, TimeoutError):
+                if war_key(data) and (include_all or belongs_to(data, clan_tag)):
+                    return {**data, "_warTag": tag, "_round": round_numbers[tag],
+                            "_seasonId": season_id, "_warKind": "cwl"}
+            except (InvalidTagError, NotFoundError, RateLimitError, ForbiddenError, UnauthorizedError, RuntimeError, TimeoutError):
                 return None
+        return None
 
-    fetched = await asyncio.gather(*(fetch_one(tag) for tag in tags[:40]))
+    fetched = await asyncio.gather(*(fetch_one(tag) for tag in list(round_numbers)[:40]))
     return group, [war for war in fetched if war is not None]
+
+
+async def get_current_cwl(client, cache, history: WarHistory | None = None, *, include_all=False):
+    """Return a live group and only that group's proven war snapshots."""
+    clan_tag = normalize_tag(settings.coc_clan_tag)
+    try:
+        group, wars = await get_league_wars(client, cache, include_all=True)
+    except (ForbiddenError, UnauthorizedError, RateLimitError, RuntimeError, TimeoutError):
+        return {"state": "unavailable", "seasonId": None, "partial": True, "registeredMembers": []}, []
+    state = group.get("state") if group_matches_clan(group, clan_tag) else "unavailable"
+    if state not in GROUP_STATES:
+        state = "notInWar" if state == "notInWar" else "unavailable"
+        if state == "notInWar" and history:
+            await asyncio.to_thread(history.cwl.clear_active, clan_tag)
+        return {"state": state, "seasonId": None, "partial": state == "unavailable",
+                "registeredMembers": []}, []
+    tags = round_tags(group)
+    season_id, api_season, group_id = group_identity(group, tags)
+    if history:
+        # A concurrent reader can safely get or update the same snapshots.
+        fresh = {war.get("_warTag"): war for war in wars}
+        season_id, saved, saved_tags = await asyncio.to_thread(history.cwl.sync, clan_tag, group, wars)
+        tags = saved_tags or tags
+        wars = []
+        for saved_war in saved:
+            tag = saved_war["_warTag"]
+            visible = fresh.get(tag, {}).get("state") == saved_war["state"]
+            if visible and not belongs_to(saved_war, clan_tag) and war_key(saved_war) == war_key(fresh[tag]):
+                wars.append({**fresh[tag], "_seasonId": season_id})
+            elif visible or saved_war["state"] == "warEnded":
+                wars.append(saved_war)
+    if not season_id:
+        wars = []
+    own = [war for war in wars if belongs_to(war, clan_tag)]
+    recorded_tags = {war.get("_warTag") for war in wars}
+    own_rounds = {war.get("_round") for war in own}
+    missing_tags = {tag for tag in tags if tag not in recorded_tags}
+    published_rounds = len(set(tags.values()))
+    partial = (not season_id or group.get("rounds") is None
+               or any(tags[tag] not in own_rounds for tag in missing_tags)
+               or (state != "preparation" and not published_rounds))
+    for war in own:
+        side = orient_war_for_clan(war, clan_tag).get("clan") or {}
+        members = side.get("members")
+        if war.get("state") == "warEnded" and (not members or len(members) < (war.get("teamSize") or 1)):
+            partial = True
+    ours = next((clan for clan in group.get("clans") or [] if clan.get("tag") == clan_tag), {})
+    return {**group, "state": state, "seasonId": season_id, "apiSeason": api_season, "_warRounds": tags,
+            "groupId": group_id, "partial": partial,
+            "registeredMembers": ours.get("members") or [],
+            "missingWars": len(missing_tags)}, wars if include_all else own
+
+
+def current_cwl_players(group: dict, wars: list[dict], clan_tag: str) -> dict[str, dict]:
+    """Live stars, plus assignment and discipline from completed rounds only."""
+    if not group.get("seasonId"):
+        return {}
+    own = deduplicate(war for war in wars if belongs_to(war, clan_tag))
+    completed = summarize_wars(own, clan_tag)
+    players = {}
+    for member in group.get("registeredMembers") or []:
+        if member.get("tag"):
+            players[member["tag"]] = {"name": member.get("name")}
+    for war in own:
+        if war.get("state") not in {"inWar", "warEnded"}:
+            continue
+        side = orient_war_for_clan(war, clan_tag).get("clan") or {}
+        seen_members = set()
+        for member in side.get("members") or []:
+            tag = member.get("tag")
+            if not tag or tag in seen_members:
+                continue
+            seen_members.add(tag)
+            row = players.setdefault(tag, {"name": member.get("name")})
+            attacks = (member.get("attacks") or [])[:1]
+            row["playedRounds"] = row.get("playedRounds", 0) + bool(attacks)
+            row["stars"] = row.get("stars", 0) + sum(min(3, max(0, int(a.get("stars") or 0)))
+                                                    for a in attacks)
+    for tag, row in players.items():
+        record = completed.get(tag, {})
+        row.update(
+            seasonId=group["seasonId"], stars=row.get("stars", 0),
+            playedRounds=row.get("playedRounds", 0), starsToEight=max(0, 8 - row.get("stars", 0)),
+            wars=record.get("wars", 0), missedAttacks=record.get("missedAttacks", 0),
+            completedStars=record.get("stars", 0), qualityPct=record.get("qualityPct"),
+            partial=bool(group.get("partial")),
+        )
+    return players
+
+
+def historical_cwl_wars(history: WarHistory | None, clan_tag: str, group: dict) -> list[dict]:
+    if history is None:
+        return []
+    current = group.get("seasonId")
+    if group.get("state") != "notInWar" and not current:
+        current = history.cwl.last_confirmed_current(clan_tag)
+    return [war for war in history.cwl_archived(clan_tag)
+            if not current or war.get("_seasonId") != current]
 
 
 def summarize_cwl(group: dict[str, Any], wars: list[dict[str, Any]], clan_tag: str) -> dict[str, Any]:
     """Own results and group ranking: attack stars + 10 per completed win, then destruction."""
     observed = []
-    round_numbers = {tag: number for number, r in enumerate(group.get("rounds") or [], 1)
-                     for tag in r.get("warTags") or [] if tag and tag != "#0"}
-    seen = set()
+    round_numbers = group.get("_warRounds") or round_tags(group)
+    wars = deduplicate(wars)
     for war in sorted(wars, key=lambda x: x.get("startTime") or ""):
         own, enemy = war.get("clan") or {}, war.get("opponent") or {}
         if enemy.get("tag") == clan_tag:
             own, enemy = enemy, own
         if own.get("tag") != clan_tag:
             continue
-        identity = (war.get("startTime"), enemy.get("tag"))
-        if identity in seen:
-            continue
-        seen.add(identity)
         s, e = int(own.get("stars") or 0), int(enemy.get("stars") or 0)
-        d = float(own.get("destructionPercentage") or 0) - float(enemy.get("destructionPercentage") or 0)
         result = "pending"
         if war.get("state") == "warEnded":
-            result = "win" if s > e or (s == e and d > 0) else ("draw" if s == e and d == 0 else "loss")
+            damage, enemy_damage = own.get("destructionPercentage"), enemy.get("destructionPercentage")
+            if s != e:
+                result = "win" if s > e else "loss"
+            elif damage is None or enemy_damage is None:
+                result = "unknown"
+            else:
+                result = "win" if damage > enemy_damage else "loss" if damage < enemy_damage else "draw"
         observed.append({
             "roundNumber": war.get("_round") or round_numbers.get(war.get("_warTag")) or len(observed) + 1,
             "enemy": enemy.get("name") or "Соперник", "result": result,
-            "stars": s, "enemyStars": e, "startTime": war.get("startTime"),
+            "stars": s, "enemyStars": e, "startTime": war.get("startTime"), "warTag": war.get("_warTag"),
         })
     def empty_row(tag: str, name: str | None) -> dict:
         return {"tag": tag, "name": name or tag, "stars": 0, "attackStars": 0,
@@ -233,8 +339,7 @@ def summarize_cwl(group: dict[str, Any], wars: list[dict[str, Any]], clan_tag: s
         # A genuine tie shares a place. Tag only stabilizes display order.
         row["place"] = 1 + sum((other["stars"], other["destruction"]) > (row["stars"], row["destruction"])
                                for other in table)
-    expected_tags = {t for r in group.get("rounds") or [] for t in r.get("warTags") or [] if t and t != "#0"}
-    missing = len(expected_tags - fetched_tags)
+    missing = len(round_numbers.keys() - fetched_tags)
     own_row = next((row for row in table if row["tag"] == clan_tag), None)
     return {
         "standings": table, "currentPlace": own_row["place"] if own_row else None,
@@ -244,7 +349,7 @@ def summarize_cwl(group: dict[str, Any], wars: list[dict[str, Any]], clan_tag: s
         "standingsComplete": bool(table) and missing == 0 and all(row["destructionKnown"] for row in table),
         "missingWars": missing,
         "state": group.get("state") or "notInWar",
-        "scheduledRounds": 7 if group.get("state") != "notInWar" else 0,
+        "scheduledRounds": (len(group.get("rounds") or []) or 7) if group.get("state") in GROUP_STATES else 0,
         "observedRounds": len(observed),
         "wins": sum(x["result"] == "win" for x in observed),
         "draws": sum(x["result"] == "draw" for x in observed),
@@ -253,9 +358,24 @@ def summarize_cwl(group: dict[str, Any], wars: list[dict[str, Any]], clan_tag: s
     }
 
 
-async def get_cwl_summary(client: httpx.AsyncClient, redis: TTLCache) -> dict[str, Any]:
-    group, wars = await get_league_wars(client, redis, include_all=True)
-    return summarize_cwl(group, wars, normalize_tag(settings.coc_clan_tag))
+async def get_cwl_summary(client: httpx.AsyncClient, redis: TTLCache,
+                          history: WarHistory | None = None) -> dict[str, Any]:
+    group, wars = await get_current_cwl(client, redis, history, include_all=True)
+    clan_tag = normalize_tag(settings.coc_clan_tag)
+    archived = await asyncio.to_thread(historical_cwl_wars, history, clan_tag, group)
+    labels = await asyncio.to_thread(history.cwl.season_labels, clan_tag) if history else {}
+    seasons = {}
+    for war in archived:
+        identity = war.get("_seasonId")
+        row = seasons.setdefault(identity, {"seasonId": identity, "season": labels.get(identity),
+                                             "rounds": 0, "stars": 0, "latestWar": ""})
+        row["rounds"] += 1
+        row["stars"] += int((orient_war_for_clan(war, clan_tag).get("clan") or {}).get("stars") or 0)
+        row["latestWar"] = max(row["latestWar"], war.get("startTime") or "")
+    return {**summarize_cwl(group, wars, clan_tag), "seasonId": group.get("seasonId"),
+            "season": group.get("apiSeason"), "partial": group["partial"],
+            "playerProgress": current_cwl_players(group, wars, clan_tag),
+            "pastSeasons": sorted(seasons.values(), key=lambda row: row["latestWar"], reverse=True)}
 
 
 def orient_war_for_clan(war: dict[str, Any], clan_tag: str) -> dict[str, Any]:
@@ -272,7 +392,10 @@ async def get_war(client: httpx.AsyncClient, redis: TTLCache) -> dict[str, Any]:
     regular = await get_regular_war(client, redis)
     if regular.get("state") in {"preparation", "inWar"}:
         return regular
-    _, wars = await get_league_wars(client, redis)
+    try:
+        _, wars = await get_league_wars(client, redis)
+    except ForbiddenError:
+        return regular
     live = [war for war in wars if war.get("state") in {"preparation", "inWar"}]
     if not live:
         return regular
@@ -473,23 +596,13 @@ async def get_next_war_analysis(
     clan_data = await get_clan(client, redis)
     members = clan_data.get("memberList", [])
     clan_tag = normalize_tag(settings.coc_clan_tag)
-    archived = history.completed(100) if history else []
-    # Old snapshots without explicit kind are accepted only for ordinary war
-    # when they expose the standard two-attack limit. Future snapshots have
-    # unambiguous _warKind from the collector.
-    regular_archive = [w for w in archived if w.get("_warKind") == "war"
-                       or (not w.get("_warKind") and w.get("attacksPerMember") == 2)]
-    cwl_archive = [w for w in archived if w.get("_warKind") == "cwl"]
+    active_group, active_wars = await get_current_cwl(client, redis, history)
+    regular_archive = await asyncio.to_thread(history.regular_completed, clan_tag) if history else []
+    cwl_archive = await asyncio.to_thread(historical_cwl_wars, history, clan_tag, active_group)
     history_stats = summarize_wars(regular_archive, clan_tag)
     cwl_history = summarize_wars(cwl_archive, clan_tag)
-    missed_streaks = missed_war_streak(archived, clan_tag)
-    current_cwl_missed = set()
-    try:
-        active_group, active_wars = await get_league_wars(client, redis)
-        if active_group.get("state") in {"inWar", "preparation"}:
-            current_cwl_missed = missed_current_cwl(active_wars, clan_tag)
-    except (NotFoundError, ForbiddenError, RateLimitError, RuntimeError, TimeoutError):
-        pass
+    current_players = current_cwl_players(active_group, active_wars, clan_tag)
+    missed_streaks = missed_war_streak([*regular_archive, *cwl_archive, *active_wars], clan_tag)
     raids = {}
     try:
         latest_raids = await get_clan_raids(client, redis)
@@ -506,12 +619,6 @@ async def get_next_war_analysis(
     except (NotFoundError, ForbiddenError, RateLimitError, RuntimeError, TimeoutError):
         current_state = "unavailable"
     suggested_size = 15 if mode == "cwl" else (size if size is not None else suggested_size)
-    try:
-        cwl_url = f"{settings.coc_api_base}/clans/{encode_tag(clan_tag)}/currentwar/leaguegroup"
-        cwl_data = await fetch_with_cache(client, redis, f"cwl:{clan_tag}", cwl_url)
-        cwl_state = cwl_data.get("state", "unknown")
-    except (NotFoundError, ForbiddenError, RateLimitError, RuntimeError, TimeoutError):
-        cwl_state = "unavailable"
 
     semaphore = asyncio.Semaphore(5)
 
@@ -526,65 +633,19 @@ async def get_next_war_analysis(
     profiles = await asyncio.gather(*(get_full_player(member) for member in members))
     ranking = []
     for member, profile in zip(members, profiles):
-        tag = member.get("tag")
-        if not tag:
-            continue
-        town_hall = int(profile.get("townHallLevel") or member.get("townHallLevel") or 0)
-        # Builder Base heroes do not participate in clan wars.
-        heroes_level = sum(int(hero.get("level", 0)) for hero in profile.get("heroes", [])
-                           if hero.get("village", "home") == "home")
-        equipped = [e for e in profile.get("heroEquipment", []) if e.get("level")]
-        equipment_level = sum(int(item.get("level", 0)) for item in equipped)
-        preference = profile.get("warPreference", "unknown")
-        previous = history_stats.get(tag)
-        cwl_previous = cwl_history.get(tag)
-        # TH matters for matchmaking, but is not evidence of reliability.
-        combat_score = round(
-            min(60, town_hall * 3.3)
-            + min(25, heroes_level / 20)
-            + min(15, equipment_level / 20), 1
-        )
-        readiness = combat_score
-        if previous and previous.get("warReadiness") is not None:
-            readiness = round(0.45 * combat_score + 0.55 * previous["warReadiness"], 1)
-        ranking.append({
-            "name": member.get("name") or "Unknown",
-            "tag": tag,
-            "townHallLevel": town_hall,
-            "trophies": member.get("trophies", 0),
-            "expLevel": profile.get("expLevel") or member.get("expLevel"),
-            "warStars": profile.get("warStars"),
-            "donations": member.get("donations", 0),
-            "warPreference": preference,
-            "role": profile.get("role") or member.get("role") or "member",
-            "raidLoot": raids.get(tag),
-            "missedWarsInARow": missed_streaks.get(tag, 0),
-            "missedThisCWL": tag in current_cwl_missed,
-            "cwlHistory": cwl_previous or {},
-            "league": ((profile.get("leagueTier") or profile.get("league")
-                        or member.get("leagueTier") or member.get("league") or {}).get("name", "Unknown")),
-            "heroesLevel": heroes_level if profile else None,
-            "heroEquipmentScore": equipment_level if profile else None,
-            "heroEquipmentCount": len(equipped) if profile else None,
-            "history": previous,
-            "historyKnown": previous is not None,
-            "observedWars": previous["wars"] if previous else 0,
-            "missedAttacks": previous["missedAttacks"] if previous else None,
-            "reliabilityPct": previous["reliabilityPct"] if previous else None,
-            "averageStars": previous["averageStars"] if previous else None,
-            "combatReadiness": combat_score,
-            "warReadiness": readiness,
-        })
-    for member in ranking:
-        ch = member.get("cwlHistory") or {}
-        member["cwlWars"] = ch.get("wars", 0)
-        member["cwlAverageStars"] = ch.get("averageStars")
-        member["cwlMissedAttacks"] = ch.get("missedAttacks")
+        if tag := member.get("tag"):
+            ranking.append(lineup_player(member, profile, history_stats.get(tag), cwl_history.get(tag),
+                                         current_players.get(tag), raids.get(tag), missed_streaks.get(tag, 0)))
     if policy:
         selected = score_and_categorize(
             ranking, policy.weights(mode), policy.get_preferences(clan_tag),
             mode=mode, size=suggested_size,
         )
+        current_members = {player["tag"] for player in ranking}
+        other_participants = [{"tag": tag, "name": progress.get("name") or tag, "cwlCurrent": progress}
+                              for tag, progress in current_players.items() if tag not in current_members]
+        selected["categories"]["bonus"] = cwl_bonus_candidates(
+            [*selected["categories"]["bonus"], *other_participants])
     else:
         ranking.sort(key=lambda m: (m["warPreference"] != "in", -m["warReadiness"],
                                    -(m["townHallLevel"] or 0)))
@@ -593,15 +654,52 @@ async def get_next_war_analysis(
         **selected,
         "clanName": clan_data.get("name"),
         "clanTag": clan_data.get("tag"),
-        "cwlState": cwl_state,
+        "cwlState": active_group["state"],
+        "cwlSeason": {key: active_group.get(key) for key in
+                      ("seasonId", "state", "partial", "apiSeason", "registeredMembers")},
         "currentWarState": current_state,
         "topTen": selected["recommendedLineup"][:10],
         "historyKnown": bool(history_stats),
-        "observedWarCount": len(archived),
+        "observedWarCount": len(regular_archive) + len(cwl_archive),
         "analysisFactors": {
             "lastWarPerformance": "Только сохранённые завершённые войны: пропуски, звёзды и уровень цели. Неизвестное не считается нулём.",
             "combatReadiness": "КВ: опыт, герои, снаряжение и лига среди той же TH. ЛВК: 80% сила TH, 20% относительная прокачка. Опыт — косвенный сигнал, не уровни зданий.",
             "warReadiness": "Сравнивай вклад компонентов в таблице весов. Пропуски и уровень цели учитываются только при наличии истории.",
             "sortedBy": "Категория доступности, затем взвешенный балл по имеющимся сигналам",
         },
+    }
+
+
+def lineup_player(member, profile, previous, cwl_previous, current=None, raid_loot=None, missed_streak=0):
+    """Build the same inputs for live ratings and persisted rating snapshots."""
+    town_hall = int(profile.get("townHallLevel") or member.get("townHallLevel") or 0)
+    heroes_level = sum(int(hero.get("level", 0)) for hero in profile.get("heroes") or []
+                       if hero.get("village", "home") == "home")
+    equipped = [item for item in profile.get("heroEquipment") or [] if item.get("level")]
+    equipment_level = sum(int(item["level"]) for item in equipped)
+    combat_score = round(min(60, town_hall * 3.3) + min(25, heroes_level / 20)
+                         + min(15, equipment_level / 20), 1)
+    prior_readiness = previous.get("warReadiness") if previous else None
+    cwl = cwl_previous or {}
+    return {
+        "name": member.get("name") or "Unknown", "tag": member["tag"], "townHallLevel": town_hall,
+        "trophies": member.get("trophies", 0), "expLevel": profile.get("expLevel") or member.get("expLevel"),
+        "warStars": profile.get("warStars"), "donations": member.get("donations"),
+        "warPreference": profile.get("warPreference", "unknown"),
+        "role": profile.get("role") or member.get("role") or "member", "raidLoot": raid_loot,
+        "missedWarsInARow": missed_streak, "missedThisCWL": bool(current and current["missedAttacks"]),
+        "cwlCurrent": current, "cwlHistory": cwl, "cwlWars": cwl.get("wars", 0),
+        "cwlAverageStars": cwl.get("averageStars"), "cwlMissedAttacks": cwl.get("missedAttacks"),
+        "league": ((profile.get("leagueTier") or profile.get("league")
+                    or member.get("leagueTier") or member.get("league") or {}).get("name", "Unknown")),
+        "heroesLevel": heroes_level if profile else None,
+        "heroEquipmentScore": equipment_level if profile else None,
+        "heroEquipmentCount": len(equipped) if profile else None,
+        "history": previous, "historyKnown": previous is not None,
+        "observedWars": previous["wars"] if previous else 0,
+        "missedAttacks": previous["missedAttacks"] if previous else None,
+        "reliabilityPct": previous["reliabilityPct"] if previous else None,
+        "averageStars": previous["averageStars"] if previous else None, "combatReadiness": combat_score,
+        "warReadiness": round(0.45 * combat_score + 0.55 * prior_readiness, 1)
+        if prior_readiness is not None else combat_score,
     }

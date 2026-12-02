@@ -1,12 +1,18 @@
 # Clash of Clans Telegram Home Server
 
-## Recommended: separate Home Assistant App (v0.3.0)
+## Recommended: separate Home Assistant App
 
 This repository installs as a standalone **CoC Telegram Bot** Home Assistant add-on, separate from any smart-home Telegram bot. See [add-on setup, configuration and role model](coc_telegram/DOCS.md). Install the **Beerlogger01** repository in Home Assistant; changes to staging PRs in Alexey3476 are not installed until merged into Beerlogger01/main and the GHCR image is published.
 
 CoC game-token verification is required for each linked account. A verified leader or co-leader on **any** linked CoC account can use the private `/staff` interface without Telegram administrator permissions. Regular KV and CWL opt-in are read from the official game's `warPreference`, not manually duplicated in Telegram. The public CoC API cannot expose player last-login or individual Clan Games points.
 
 A lightweight home-server stack that exposes a FastAPI backend for Clash of Clans data and a Telegram bot that consumes it. All Clash of Clans API traffic is centralized in the backend with bounded in-memory caching to protect rate limits.
+
+## Troubley 0.6.0
+
+В `/cwl` видны звёзды текущего сезона, а в `/cwlplan` — соперники, доступность и ротация на семь раундов. Локальный чат с Lemonade включается в настройках дополнения. Команда `/ai` открывает разговор с историей для конкретного участника и темы.
+
+[Настройка и откат](coc_telegram/DOCS.md) · [Сезонная история](docs/cwl-season-history.md) · [Модель планировщика](docs/cwl-planner.md)
 
 ## Architecture
 
