@@ -77,7 +77,7 @@ def detail_text(profile: dict, is_primary: bool = False, section: str = "info", 
         return bounded_lines(lines)
     lines += [f"🏰 TH{profile.get('townHallLevel') or '?'} · 🛡️ {role}",
               f"📊 Уровень опыта: {profile.get('expLevel') or 'нет данных'}",
-              f"🏆 {league} · {profile.get('trophies','?')} кубков", f"🎮 КВ/ЛВК: {pref}",
+              f"🏆 Лига: {league} · Кубки профиля: {profile.get('trophies','?')}", f"🎮 КВ/ЛВК: {pref}",
               f"🎁 Донат: {profile.get('donations','?')} · Получено: {profile.get('donationsReceived','?')}",
               f"⚔️ Военные звёзды за всё время: {profile.get('warStars','?')}",
               f"🎯 Победы атак за сезон: {profile.get('attackWins','?')}", "", "<b>Герои основной деревни</b>"]

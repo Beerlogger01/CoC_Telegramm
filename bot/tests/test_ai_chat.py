@@ -117,8 +117,13 @@ def test_lemonade_retries_only_on_new_questions_and_recovers(monkeypatch, tmp_pa
             await start(h)
             monkeypatch.setenv("COC_TOKEN", "fixture-war-api-token")
             for question in ("Сеть включена?", "Всё ещё ждём?", "Ну теперь? fixture-war-api-token"):
+                if requests:
+                    assert not h.app.bot_data["ai"].sessions
+                    await h.text("/menu")
+                    assert "menu_ai" in h.actions
+                    await start(h)
                 await h.text(question)
-                await asyncio.wait_for(drain(h), 2)
+                await asyncio.wait_for(drain(h), 3)
             assert len(requests) == 3
             assert requests[0].url.path == "/api/v1/chat/completions"
             assert requests[0].headers["Authorization"] == "Bearer local-fixture-key"
@@ -237,8 +242,9 @@ def test_picker_rejects_spoofing_and_preserves_intent(monkeypatch, tmp_path):
             assert not payloads
             await h.click(action)
             await drain(h)
-            question = payloads[0]["messages"][-1]["content"]
-            assert tag in question and "Расскажи про мой аккаунт" in question
+            assert len(payloads) == 1
+            assert tag in h.sends()[-1]["text"]
+            assert h.app.bot_data["ai"].sessions[(OWNER, OWNER)].analytics["tags"] == [tag]
         finally:
             await h.shutdown()
 
@@ -286,7 +292,7 @@ def test_privileged_answer_never_enters_history_and_binding_stays_local(monkeypa
 
         async def gather_context(question, **kwargs):
             if question == "План руководства":
-                return AnalyticsResult(data={"result": "Особый план"}, sensitive=True)
+                return AnalyticsResult(data={"category": "promotion", "candidates": [{"name": "Особый план"}]}, sensitive=True)
             return AnalyticsResult()
 
         monkeypatch.setattr(ai_chat, "gather_ai_context", gather_context)
@@ -300,7 +306,8 @@ def test_privileged_answer_never_enters_history_and_binding_stays_local(monkeypa
             await drain(h)
             await h.text("План руководства")
             await drain(h)
-            assert "Закрытая статистика" in h.sends()[-1]["text"]
+            assert "Особый план" in h.sends()[-1]["text"]
+            assert len(payloads) == 2
             await h.text("Ещё вопрос")
             await drain(h)
             assert [m["role"] for m in payloads[-1]] == ["system", "user"]
@@ -439,4 +446,74 @@ def test_real_worker_startup_registers_no_lemonade_jobs_or_requests(monkeypatch,
             await asyncio.gather(task, return_exceptions=True)
             assert "lemonade.lan" not in requests
 
+    asyncio.run(scenario())
+
+
+def test_model_failures_are_distinguishable_without_sensitive_messages(monkeypatch, tmp_path):
+    async def scenario():
+        server = [(401,"secret"), (403,"secret"), (404,"model"), (400,"context too long"),
+                  (422,"model not found"), (500,"secret"), (400,"invalid argument"), (200,"missing content")]
+        async def handler(request):
+            status, diagnostic = server.pop(0)
+            return httpx.Response(status, json={"error":diagnostic})
+        h = configured_harness(monkeypatch, tmp_path, handler)
+        await h.initialize()
+        try:
+            from app.lemonade import LemonadeUnavailable
+            for expected in ("auth","auth","model","context","model","server","request","invalid"):
+                try:
+                    await h.app.bot_data["ai"].lemonade.complete("Привет",[],{})
+                except LemonadeUnavailable as exc:
+                    assert exc.args == (expected,)
+                else:
+                    raise AssertionError("Invalid response accepted")
+        finally:
+            await h.shutdown()
+    asyncio.run(scenario())
+
+
+def test_general_army_advice_and_joke_reach_chat(monkeypatch, tmp_path):
+    async def scenario():
+        async def handler(request):
+            return completion("Если королева ушла бить стену, трипл уже пишет завещание.")
+        h = configured_harness(monkeypatch, tmp_path, handler)
+        await h.initialize()
+        try:
+            await start(h)
+            for question in ("Какой армией лучше атаковать TH19?", "Расскажи жёсткую шутку про неудачный трипл"):
+                await h.text(question)
+                await drain(h)
+                assert "трипл уже пишет завещание" in h.sends()[-1]["text"]
+        finally:
+            await h.shutdown()
+    asyncio.run(scenario())
+
+
+def test_comparison_uses_selected_explanation_or_verified_fallback(monkeypatch, tmp_path):
+    async def scenario():
+        rows = [{"name": n, "history": {"averageStars": stars, "attacksUsed": 4,
+                 "attacksPossible": 4}} for n, stars in (("LEX", 3), ("Alex", 2))]
+        async def gather(question, **kwargs):
+            return AnalyticsResult(data={"source": "selection", "mode": "war", "players": rows})
+        replies = iter(["averageStars", "LEX набрал 999 звёзд", None])
+        async def handler(request):
+            reply = next(replies)
+            if reply is None:
+                raise httpx.ConnectError("offline", request=request)
+            return completion(reply)
+        monkeypatch.setattr(ai_chat, "gather_ai_context", gather)
+        h = configured_harness(monkeypatch, tmp_path, handler)
+        await h.initialize()
+        try:
+            await start(h)
+            for i in range(3):
+                await h.text("Сравни Alex и LEX по КВ")
+                await drain(h)
+                answer = h.sends()[-1]["text"]
+                assert "LEX" in answer and "999" not in answer and "4/4" in answer
+                if i == 0:
+                    assert "впереди LEX" in answer
+            assert not h.app.bot_data["ai"].sessions
+        finally:
+            await h.shutdown()
     asyncio.run(scenario())

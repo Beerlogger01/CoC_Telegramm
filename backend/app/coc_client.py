@@ -359,9 +359,14 @@ def summarize_cwl(group: dict[str, Any], wars: list[dict[str, Any]], clan_tag: s
 
 
 async def get_cwl_summary(client: httpx.AsyncClient, redis: TTLCache,
-                          history: WarHistory | None = None) -> dict[str, Any]:
+                          history: WarHistory | None = None, *, current_only: bool = False) -> dict[str, Any]:
     group, wars = await get_current_cwl(client, redis, history, include_all=True)
     clan_tag = normalize_tag(settings.coc_clan_tag)
+    summary = {**summarize_cwl(group, wars, clan_tag), "seasonId": group.get("seasonId"),
+               "season": group.get("apiSeason"), "partial": group["partial"],
+               "playerProgress": current_cwl_players(group, wars, clan_tag)}
+    if current_only:
+        return summary
     archived = await asyncio.to_thread(historical_cwl_wars, history, clan_tag, group)
     labels = await asyncio.to_thread(history.cwl.season_labels, clan_tag) if history else {}
     seasons = {}
@@ -372,10 +377,7 @@ async def get_cwl_summary(client: httpx.AsyncClient, redis: TTLCache,
         row["rounds"] += 1
         row["stars"] += int((orient_war_for_clan(war, clan_tag).get("clan") or {}).get("stars") or 0)
         row["latestWar"] = max(row["latestWar"], war.get("startTime") or "")
-    return {**summarize_cwl(group, wars, clan_tag), "seasonId": group.get("seasonId"),
-            "season": group.get("apiSeason"), "partial": group["partial"],
-            "playerProgress": current_cwl_players(group, wars, clan_tag),
-            "pastSeasons": sorted(seasons.values(), key=lambda row: row["latestWar"], reverse=True)}
+    return {**summary, "pastSeasons": sorted(seasons.values(), key=lambda row: row["latestWar"], reverse=True)}
 
 
 def orient_war_for_clan(war: dict[str, Any], clan_tag: str) -> dict[str, Any]:

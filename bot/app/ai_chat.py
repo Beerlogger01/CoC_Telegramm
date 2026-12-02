@@ -2,6 +2,12 @@
 
 import asyncio
 import logging
+import re
+import secrets
+from contextlib import suppress
+
+import httpx
+from app.ai_facts import interpretations, render
 from collections import OrderedDict, deque
 from dataclasses import dataclass, field
 from time import monotonic
@@ -36,6 +42,7 @@ class ChatSession:
     analytics: dict = field(default_factory=dict)
     task: asyncio.Task | None = None
     picker: Picker | None = None
+    button_id: str = field(default_factory=lambda: secrets.token_hex(8))
 
 
 class AIChat:
@@ -46,6 +53,7 @@ class AIChat:
         self.plan_loader = plan_loader
         self.lemonade = LemonadeClient(settings)
         self.sessions: OrderedDict[tuple, ChatSession] = OrderedDict()
+        self.processed_updates = deque(maxlen=512)
         self.request_times: OrderedDict[int, deque[float]] = OrderedDict()
         self.tasks: set[asyncio.Task] = set()
         self.answers: deque[tuple[int, int]] = deque(maxlen=256)
@@ -97,9 +105,19 @@ class AIChat:
         parent = message.reply_to_message
         return bool(parent and (message.chat_id, parent.message_id) in self.answers)
 
+    async def end_button(self, update):
+        key = screen_key(update)
+        session = self._active(key)
+        await acknowledge(update)
+        if session and update.callback_query.data == "ai-end:" + session.button_id:
+            self._stop(key)
+            await self._panel(update, stopped=True)
+
     async def _reply(self, update, text):
+        session = self._active(screen_key(update))
+        markup = InlineKeyboardMarkup([[InlineKeyboardButton("Завершить чат", callback_data="ai-end:" + session.button_id)]]) if session else None
         result = await update.effective_message.reply_text(
-            text, parse_mode=None, link_preview_options=LinkPreviewOptions(is_disabled=True)
+            text, parse_mode=None, reply_markup=markup, link_preview_options=LinkPreviewOptions(is_disabled=True)
         )
         self.answers.append((result.chat.id, result.message_id))
 
@@ -131,7 +149,7 @@ class AIChat:
 
     async def command(self, update, context):
         action = " ".join(context.args or ()).casefold()
-        if action == "off" and self.allows(update):
+        if action == "off":
             self._stop(screen_key(update))
             await self._panel(update, stopped=True)
         elif action in {"", "off"}:
@@ -170,6 +188,12 @@ class AIChat:
         key = screen_key(update)
         if (session := self._active(key)) is None:
             return False
+        update_id = getattr(update, "update_id", None)
+        if update_id is not None:
+            if update_id in self.processed_updates:
+                return True
+            if allow_question or message.text.strip().casefold() in STOP_WORDS:
+                self.processed_updates.append(update_id)
         question = message.text.strip()
         stop = " ".join(question.casefold().rstrip(".!?…").split())
         if stop in STOP_WORDS:
@@ -245,17 +269,26 @@ class AIChat:
 
     async def _respond(self, update, context, key, session, question):
         picker = None
+        phase = "backend"
+        async def progress():
+            await asyncio.sleep(1.5)
+            if self.sessions.get(key) is session:
+                await self._reply(update, "Получаю статистику…" if phase == "backend" else "Анализирую…")
+
+        notice = asyncio.create_task(progress())
+        pause = False
         try:
-            async with asyncio.timeout(self.settings.ai_timeout_seconds):
+            async with asyncio.timeout(self.settings.ai_timeout_seconds + 20):
                 if update.callback_query:
                     await self._panel(update, active=True)
-                result = await gather_ai_context(
-                    question, user_id=update.effective_user.id,
-                    group_id=self.settings.clan_group_id or 0,
-                    private=update.effective_chat.type == "private", backend=self.backend,
-                    bindings_store=self.bindings_store, previous=session.analytics,
-                    plan_loader=(lambda: self.plan_loader(context)) if self.plan_loader else None,
-                )
+                async with asyncio.timeout(18):
+                    result = await gather_ai_context(
+                        question, user_id=update.effective_user.id,
+                        group_id=self.settings.clan_group_id or 0,
+                        private=update.effective_chat.type == "private", backend=self.backend,
+                        bindings_store=self.bindings_store, previous=session.analytics,
+                        plan_loader=(lambda: self.plan_loader(context)) if self.plan_loader else None,
+                    )
                 if result.sensitive:
                     session.analytics = {}
                     session.history.clear()
@@ -264,22 +297,52 @@ class AIChat:
                 answer = result.reply
                 if result.choices:
                     picker = Picker(answer or "Выбери игрока.", tuple(result.choices)[:50])
+                elif not answer and result.data:
+                    answer = render(result.data)
+                    phase = "model"
+                    options = interpretations(result.data)
+                    try:
+                        choice = await self.lemonade.complete(
+                            question, [], {"observations": answer, **options,
+                            "format": "Сопоставь наблюдения с вопросом. Верни до трёх ключей подходящих выводов в порядке важности через пробел."})
+                        keys = list(dict.fromkeys(choice.split()))
+                        if 1 <= len(keys) <= 3 and all(k in options for k in keys):
+                            answer = "\n".join(options[k] for k in keys) + "\n\n" + answer
+                    except LemonadeUnavailable as exc:
+                        pause = bool(exc.args and exc.args[0] in {"offline", "timeout", "model", "auth", "server"})
                 elif not answer:
-                    facts = dict(result.data)
-                    model_question = facts.pop("question", question)
-                    answer = await self.lemonade.complete(model_question, session.history, facts)
-                    if not result.sensitive:
-                        session.history.append((model_question, answer))
-        except (LemonadeUnavailable, TimeoutError):
-            answer = UNAVAILABLE
+                    phase = "model"
+                    answer = await self.lemonade.complete(question, session.history, {})
+                    answer = re.sub(r"\*\*(.+?)\*\*", r"\1", answer, flags=re.S)
+                    session.history.append((question, answer))
+        except LemonadeUnavailable as exc:
+            reason = exc.args[0] if exc.args else "invalid"
+            messages = {"offline": "Нет соединения с ноутбуком.", "auth": "Сервер отклонил API-ключ.",
+                        "model": "Проверь выбранную модель и адрес API.", "context": "Превышен размер контекста.",
+                        "server":"Ошибка сервера модели.", "request":"Сервер отклонил запрос.",
+                        "timeout":"Истекло время генерации.", "invalid":"Некорректный ответ модели."}
+            pause = reason in {"offline", "timeout", "model", "auth", "server"}
+            answer = "AI недоступен. " + messages.get(reason, messages["invalid"])
+            logger.warning("AI request failed: %s", reason)
+        except (httpx.HTTPError, TimeoutError, RuntimeError):
+            answer = "Статистика CoC временно недоступна." if phase == "backend" else "Истекло время генерации."
+            pause = phase == "model"
+            logger.warning("AI request failed during %s", phase)
         except Exception as exc:
             logger.warning("AI chat request failed (%s)", type(exc).__name__)
             answer = UNAVAILABLE
+        finally:
+            notice.cancel()
+            with suppress(asyncio.CancelledError, TelegramError):
+                await notice
 
         # A stop action removes the exact session and cancels its request.
         if self.sessions.get(key) is not session or not self.allows(update):
             return
         try:
+            if pause:
+                self.sessions.pop(key, None)
+                answer += " Чат завершён. Для новой попытки открой /ai."
             if picker:
                 session.picker = picker
                 await self._show_picker(update, picker)

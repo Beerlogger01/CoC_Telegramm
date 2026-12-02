@@ -2190,6 +2190,9 @@ def callback_routes(context):
 
 
 async def dispatch_callback(update, context):
+    if (update.callback_query.data or "").startswith("ai-end:"):
+        await context.application.bot_data["ai"].end_button(update)
+        return
     await navigator.dispatch(update, context, callback_routes(context), context.application.bot_data['polls'].vote)
 
 

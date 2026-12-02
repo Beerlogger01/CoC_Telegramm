@@ -58,7 +58,7 @@ def test_join_link_is_bound_to_target_and_current_role(tmp_path, monkeypatch):
     async def run():
         monkeypatch.setattr(settings, "clan_group_id", 1)
         bindings = SimpleNamespace(
-            get_user_accounts=lambda g, u: [SimpleNamespace(coc_player_tag="#LEADER")]
+            get_user_accounts=lambda g, u: [SimpleNamespace(coc_player_tag="#LEADER", token_verified=True)]
         )
         access = ClanAccess(tmp_path / "db", bindings)
         access.roster = AsyncMock(
@@ -80,6 +80,11 @@ def test_join_link_is_bound_to_target_and_current_role(tmp_path, monkeypatch):
         await access.join(update, SimpleNamespace(bot=bot))
         bot.approve_chat_join_request.assert_not_called()
         req.from_user.id = 2
+        account = SimpleNamespace(coc_player_tag="#LEADER", token_verified=False)
+        bindings.get_user_accounts = lambda group, user: [account]
+        await access.join(update, SimpleNamespace(bot=bot))
+        bot.approve_chat_join_request.assert_not_called()
+        account.token_verified = True
         await access.join(update, SimpleNamespace(bot=bot))
         await access.join(update, SimpleNamespace(bot=bot))
         bot.approve_chat_join_request.assert_awaited_once_with(1, 2)

@@ -7,6 +7,7 @@ import re
 from collections.abc import Iterable
 
 import httpx
+from app.game_terms import TERMS
 
 
 MAX_REPLY_CHARS = 1800  # Fits one Telegram message even with surrogate pairs.
@@ -14,14 +15,15 @@ MAX_RESPONSE_BYTES = 512_000
 MAX_TOKENS = 500
 PROFANITY = (
     "Отвечай без мата.",
-    "Крепкое слово уместно изредка, когда работает шутка.",
-    "Уместный мат допустим в игре и шутках. Не ругайся машинально.",
-    "Используй крепкие выражения, если они уместны. Не превращай ответ в ругань.",
+    "Лёгкие подколы без мата. Про атаку на последних секундах: «Успел до сирены»." ,
+    "Уместна умеренно крепкая речь. Про тяжёлый бой: «Вот это заруба, чёрт возьми». Варьируй стиль.",
+    "Режим взрослого кланового чата: крепкий мат, сухой сарказм и чёрный игровой юмор. Подъеби решение или фейл, не самого человека. Не повторяй заготовки. Когда вопрос серьёзный, сразу к делу.",
 )
 SYSTEM = (
     "Ты Troubley, собеседник клана Troublemakers в Clash of Clans. Отвечай живым "
     "русским языком. Сарказм и подколы про игровые ошибки уместны. Не трави людей, "
     "не унижай по защищённым признакам и не разжигай конфликт между участниками. "
+    "Свободно обсуждай игровые механики и тактику. Без данных клана давай общий совет; не приписывай участникам события. "
     "В аналитике опирайся на переданные данные. Указывай наблюдаемый период, размер "
     "выборки, причины вывода и неопределённость, если они известны. Отсутствие "
     "данных не означает слабый результат. Не выдумывай цифры или формулы. "
@@ -119,7 +121,7 @@ class LemonadeClient:
         return url.copy_with(path=path)
 
     def messages(self, question: str, history: Iterable[tuple[str, str]], data: dict, *, secrets=()):
-        system = SYSTEM + "\n" + PROFANITY[self.settings.ai_profanity_level]
+        system = SYSTEM + "\n" + ", ".join(f"{k} = {v}" for k,v in TERMS.items()) + "\n" + PROFANITY[self.settings.ai_profanity_level]
         if extra := redact(self.settings.ai_system_prompt.strip(), secrets)[:1500]:
             system += "\nПредпочтения стиля от клана, в рамках правил выше:\n" + extra
         limit = self.settings.ai_context_chars
@@ -152,6 +154,13 @@ class LemonadeClient:
         if not self.settings.ai_enabled:
             raise LemonadeUnavailable
         async with client.stream("POST", endpoint, headers=headers, json=payload) as response:
+            if response.is_error:
+                prefix = bytearray()
+                async for chunk in response.aiter_bytes(chunk_size=1024):
+                    prefix.extend(chunk)
+                    if len(prefix) >= 2048:
+                        break
+                response.extensions["error_hint"] = bytes(prefix).lower()
             response.raise_for_status()
             body = bytearray()
             async for chunk in response.aiter_bytes(chunk_size=8192):
@@ -213,7 +222,7 @@ class LemonadeClient:
     async def complete(self, question, history, data):
         model = self.settings.ai_model.strip()
         if not self.settings.ai_enabled or not model:
-            raise LemonadeUnavailable
+            raise LemonadeUnavailable("model")
         api_key = self.settings.ai_api_key.get_secret_value().strip()
         secrets = sorted((secret for secret in (
             api_key, self.settings.telegram_bot_token, os.getenv("COC_TOKEN"), os.getenv("COC_PASSWORD"),
@@ -247,6 +256,21 @@ class LemonadeClient:
                 if message.get("tool_calls") or not isinstance(content, str) or not content.strip():
                     raise LemonadeUnavailable
                 return redact(content.strip(), secrets)[:MAX_REPLY_CHARS]
-        except (TimeoutError, httpx.HTTPError, httpx.InvalidURL, ValueError, UnicodeError,
+        except httpx.HTTPStatusError as exc:
+            code = exc.response.status_code
+            reason = {"401": "auth", "403": "auth", "404": "model", "413": "context"}.get(str(code))
+            # Inspect only a bounded error payload; it is never logged or sent to Telegram.
+            if code in {400, 422}:
+                body = exc.response.extensions.get("error_hint", b"")
+                if b"context" in body:
+                    reason = "context"
+                elif b"model" in body:
+                    reason = "model"
+            raise LemonadeUnavailable(reason or ("server" if code >= 500 else "request")) from None
+        except (httpx.NetworkError, httpx.ConnectTimeout) as exc:
+            raise LemonadeUnavailable("offline") from exc
+        except (TimeoutError, httpx.TimeoutException) as exc:
+            raise LemonadeUnavailable("timeout") from exc
+        except (httpx.HTTPError, httpx.InvalidURL, ValueError, UnicodeError,
                 KeyError, TypeError, IndexError, AttributeError) as exc:
-            raise LemonadeUnavailable from exc
+            raise LemonadeUnavailable("invalid") from exc

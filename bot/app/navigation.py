@@ -106,6 +106,9 @@ class Navigator:
         # Explicit group commands need a visible new reply, not an edit far up in history.
         if not update.callback_query and getattr(update.effective_chat, "type", None) in {"group", "supergroup"}:
             target = None
+        command = (getattr(getattr(update, "effective_message", None), "text", "") or "").split(maxsplit=1)
+        if not update.callback_query and command and command[0].split("@")[0] == "/menu":
+            target = None
         token = secrets.token_hex(4)
         actions = set()
         rows = []
