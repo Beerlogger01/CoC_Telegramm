@@ -96,7 +96,7 @@ def summarize_wars(wars: list[dict[str, Any]], clan_tag: str) -> dict[str, dict[
         "wars": 0, "attacksUsed": 0, "attacksPossible": 0, "missedAttacks": 0,
         "stars": 0, "skillWeightedStars": 0.0,
         "threeStarsEqualOrHigher": 0, "threeStarsDownhill": 0, "threeStarsUnknownTarget": 0,
-        "knownTargetAttacks": 0,
+        "knownTargetAttacks": 0, "lowerTH": 0, "equalTH": 0, "higherTH": 0,
     })
     for war in wars:
         if war.get("state") != "warEnded":
@@ -134,6 +134,9 @@ def summarize_wars(wars: list[dict[str, Any]], clan_tag: str) -> dict[str, dict[
                 defender_th = enemy_town_halls.get(attack.get("defenderTag"))
                 downhit = bool(defender_th and attacker_th and defender_th < attacker_th)
                 known = defender_th is not None and attacker_th > 0 and defender_th > 0
+                if known:
+                    band = "lowerTH" if downhit else "equalTH" if defender_th == attacker_th else "higherTH"
+                    record[band] += 1
                 record["knownTargetAttacks"] += int(known)
                 record["skillWeightedStars"] += stars * (0.7 if downhit else 1.0 if known else 0.85)
                 if stars == 3:

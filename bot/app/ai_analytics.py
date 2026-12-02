@@ -67,7 +67,7 @@ def player_facts(player):
                 "seasonId",
                 "partial",
                 "completedStars",
-                "averageStars",
+                "averageStars", "lowerTH", "equalTH", "higherTH",
             )
     return result
 
@@ -100,7 +100,7 @@ def topic(text):
             "battles",
             ("история атак", "историю атак", "последние атаки", "последних атак"),
         ),
-        ("wars", ("проигра", "последние войны", "история войн")),
+        ("wars", ("проигра", "поражени", "последние войны", "история войн")),
         (
             "season",
             ("сезон лвк", "звёзд сезона", "звезд сезона", "звёзд лвк", "звезд лвк"),
@@ -192,7 +192,13 @@ async def gather_ai_context(
     explanation = definition(text)
     if explanation:
         return AnalyticsResult(reply=explanation)
+    if any(w in text for w in ("шутку", "пошути", "анекдот", "какой армией", "как атаковать", "как работает механика")):
+        return AnalyticsResult()
     intent = topic(text)
+    if "лвк" in text and ("прошл" in text or "текущ" in text) and "зв" in text:
+        intent = "season"
+    if text.startswith("а по "):
+        intent = "profile"
     follow_up = previous.get("tags") and any(
         word in text
         for word in ("его", "него", "он ", "он?", "подробн", "истори", "динамик", "а если", "а без")
@@ -366,6 +372,8 @@ async def gather_ai_context(
     if intent in {"wars", "defense", "equal"}:
         th = re.search(r"(?:th|тх)\s*(\d{1,2})", text)
         filters = []
+        if intent == "wars" and ("проигра" in text or "поражени" in text):
+            filters.append("losses=true")
         if th and intent != "wars":
             filters.append(f"town_hall={int(th.group(1))}")
         if "лвк" in text:
@@ -446,7 +454,7 @@ async def gather_ai_context(
         accounts = await asyncio.to_thread(
             bindings_store.get_user_accounts, group_id, user_id
         )
-        mine = [a.coc_player_tag for a in accounts if a.coc_player_tag in by_tag]
+        mine = [a.coc_player_tag for a in accounts if a.token_verified and a.coc_player_tag in by_tag]
         if not mine:
             return AnalyticsResult(
                 reply="Для анализа своего аккаунта сначала привяжи его через /bind."
@@ -542,6 +550,18 @@ async def gather_ai_context(
                     else None,
                 }
             )
+        if "прошл" in text:
+            from datetime import date, timedelta
+            api_month = str(facts.get("season") or str(facts.get("seasonId", "")).removeprefix("season:"))
+            for player in summary.get("players", []):
+                player["previous"] = {}
+                try:
+                    month = date.fromisoformat(api_month + "-01")
+                    previous_month = (month - timedelta(days=1)).strftime("%Y-%m")
+                    player["previous"] = await backend(
+                        f"/analytics/cwl-stars/{previous_month}/{quote(player['tag'], safe='')}")
+                except (ValueError, httpx.HTTPError, RuntimeError):
+                    pass
         return AnalyticsResult(
             data={"source": "cwl", **summary, "baseRewardThreshold": 8},
             state={"tags": tags, "mode": "cwl"},

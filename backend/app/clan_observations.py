@@ -40,7 +40,7 @@ def growth(path, tags, days):
     return sorted(result, key=lambda row: (-row["delta"]["expLevel"], row["tag"]))
 
 
-def battle_observations(history, clan_tag, mode=None, town_hall=None):
+def battle_observations(history, clan_tag, mode=None, town_hall=None, losses=False):
     def kind(war):
         if war.get("_warKind") in {"war", "cwl"}:
             return war["_warKind"]
@@ -81,6 +81,14 @@ def battle_observations(history, clan_tag, mode=None, town_hall=None):
                     and 0 <= stars <= 3
                 ):
                     attacks[player["tag"]].append(stars)
+        if losses:
+            scores = [side.get("stars") for side in (own, enemy)]
+            if any(type(x) is not int for x in scores) or scores[0] > scores[1]:
+                continue
+            if scores[0] == scores[1]:
+                damage = [side.get("destructionPercentage") for side in (own, enemy)]
+                if any(type(x) not in (int, float) for x in damage) or damage[0] >= damage[1]:
+                    continue
         if len(recent) < 3:
             side_keys = ("tag", "name", "stars", "destructionPercentage", "attacks")
             recent.append(

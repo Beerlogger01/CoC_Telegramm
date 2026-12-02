@@ -581,12 +581,12 @@ async def verify_player(tag: str, body: PlayerVerificationRequest, request: Requ
     return {"verified": response.json().get("status") == "ok"}
 
 @app.get("/analytics/battles")
-async def clan_battle_observations(request: Request, mode: str | None = None, town_hall: int | None = None):
+async def clan_battle_observations(request: Request, mode: str | None = None, town_hall: int | None = None, losses: bool = False):
     from app.clan_observations import battle_observations
     if mode not in {None, "war", "cwl"} or (town_hall is not None and not 1 <= town_hall <= 100):
         raise HTTPException(422, "Unsupported battle observation filter")
     return await asyncio.to_thread(battle_observations, request.app.state.history,
-                                  normalize_tag(settings.coc_clan_tag), mode, town_hall)
+                                  normalize_tag(settings.coc_clan_tag), mode, town_hall, losses)
 
 
 @app.get("/analytics/growth")
@@ -612,3 +612,16 @@ async def player_attack_observations(tag: str, request: Request, mode: str | Non
         raise HTTPException(422, "Invalid player tag") from exc
     return await asyncio.to_thread(player_attack_log, request.app.state.history,
                                    normalize_tag(settings.coc_clan_tag), player_tag, mode)
+
+
+@app.get("/analytics/cwl-stars/{season}/{tag}")
+async def archived_season_stars(season: str, tag: str, request: Request):
+    import re
+    if not re.fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", season):
+        raise HTTPException(422, "Invalid season")
+    try:
+        player = normalize_tag(tag)
+    except InvalidTagError as exc:
+        raise HTTPException(422, "Invalid player tag") from exc
+    return await asyncio.to_thread(request.app.state.history.cwl.observed_stars,
+                                  normalize_tag(settings.coc_clan_tag), season, player)

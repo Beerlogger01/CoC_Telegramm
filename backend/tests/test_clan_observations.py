@@ -79,3 +79,12 @@ def test_recent_attack_log_separates_modes_keeps_unknown_fields_and_limits_outpu
     first, second = observed["recentAttacks"][:2]
     assert first["order"] == 5 and first["stars"] is None and first["defenderTH"] is None
     assert second["stars"] == 2 and second["defenderTH"] == 18 and second["seasonId"] == "s1"
+
+
+def test_three_observed_losses_exclude_wins_and_ties_before_limit():
+    def war(stars, damage):
+        return {"state": "warEnded", "clan": {"tag": "#CLAN", "stars": stars, "destructionPercentage": damage},
+                "opponent": {"tag": "#ENEMY", "stars": 12, "destructionPercentage": 70}}
+    history = SimpleNamespace(completed=lambda n: [war(13, 30), war(12, 70), war(12, 69), war(11, 80)])
+    report = battle_observations(history, "#CLAN", losses=True)
+    assert [r["clan"]["stars"] for r in report["recent"]] == [12, 11]

@@ -284,6 +284,21 @@ class CwlSeasons:
             row = conn.execute("SELECT season_id FROM cwl_active_group WHERE clan_tag=?", (clan_tag,)).fetchone()
         return row[0] if row else None
 
+    def observed_stars(self, clan_tag, season, player_tag):
+        with self._connect() as conn:
+            rows = conn.execute("""SELECT payload FROM cwl_rounds JOIN cwl_seasons USING(clan_tag,season_id)
+                WHERE clan_tag=? AND api_season=? AND own_war=1 AND state_rank=3
+                ORDER BY round_number LIMIT 7""", (clan_tag, season)).fetchall()
+        stars = []
+        for (payload,) in rows:
+            war = json.loads(payload)
+            side = next((war[k] for k in ("clan", "opponent") if war[k]["tag"] == clan_tag), {})
+            for player in side.get("members", []):
+                if player["tag"] == player_tag:
+                    stars.extend(a["stars"] for a in player.get("attacks", [])[:1]
+                                 if type(a.get("stars")) is int and 0 <= a["stars"] <= 3)
+        return {"season": season, "observedRounds": len(rows), "observedStars": sum(stars) if rows else None}
+
     def season_labels(self, clan_tag: str) -> dict[str, str]:
         with self._connect() as conn:
             return dict(conn.execute("""SELECT season_id,coalesce(api_season,group_id,season_id)

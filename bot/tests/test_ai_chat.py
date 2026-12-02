@@ -242,7 +242,7 @@ def test_picker_rejects_spoofing_and_preserves_intent(monkeypatch, tmp_path):
             assert not payloads
             await h.click(action)
             await drain(h)
-            assert not payloads
+            assert len(payloads) == 1
             assert tag in h.sends()[-1]["text"]
             assert h.app.bot_data["ai"].sessions[(OWNER, OWNER)].analytics["tags"] == [tag]
         finally:
@@ -307,7 +307,7 @@ def test_privileged_answer_never_enters_history_and_binding_stays_local(monkeypa
             await h.text("План руководства")
             await drain(h)
             assert "Особый план" in h.sends()[-1]["text"]
-            assert len(payloads) == 1
+            assert len(payloads) == 2
             await h.text("Ещё вопрос")
             await drain(h)
             assert [m["role"] for m in payloads[-1]] == ["system", "user"]
@@ -317,7 +317,7 @@ def test_privileged_answer_never_enters_history_and_binding_stays_local(monkeypa
             assert h.context.user_data["awaiting_player_token"]
             await h.text("game-token-fixture")
             await drain(h)
-            assert len(payloads) == 2
+            assert len(payloads) == 3
             assert h.players[1]["tag"] in {b.coc_player_tag for b in h.storage.get_user_accounts(GROUP, OWNER)}
         finally:
             await h.shutdown()
@@ -467,6 +467,23 @@ def test_model_failures_are_distinguishable_without_sensitive_messages(monkeypat
                     assert exc.args == (expected,)
                 else:
                     raise AssertionError("Invalid response accepted")
+        finally:
+            await h.shutdown()
+    asyncio.run(scenario())
+
+
+def test_general_army_advice_and_joke_reach_chat(monkeypatch, tmp_path):
+    async def scenario():
+        async def handler(request):
+            return completion("Если королева ушла бить стену, трипл уже пишет завещание.")
+        h = configured_harness(monkeypatch, tmp_path, handler)
+        await h.initialize()
+        try:
+            await start(h)
+            for question in ("Какой армией лучше атаковать TH19?", "Расскажи жёсткую шутку про неудачный трипл"):
+                await h.text(question)
+                await drain(h)
+                assert "трипл уже пишет завещание" in h.sends()[-1]["text"]
         finally:
             await h.shutdown()
     asyncio.run(scenario())

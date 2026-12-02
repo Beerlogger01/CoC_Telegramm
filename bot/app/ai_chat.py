@@ -7,7 +7,7 @@ import secrets
 from contextlib import suppress
 
 import httpx
-from app.ai_facts import render
+from app.ai_facts import interpretations, render
 from collections import OrderedDict, deque
 from dataclasses import dataclass, field
 from time import monotonic
@@ -299,15 +299,21 @@ class AIChat:
                     picker = Picker(answer or "Выбери игрока.", tuple(result.choices)[:50])
                 elif not answer and result.data:
                     answer = render(result.data)
+                    phase = "model"
+                    options = interpretations(result.data)
+                    try:
+                        choice = await self.lemonade.complete(
+                            question, [], {"observations": answer, **options,
+                            "format": "Сопоставь наблюдения с вопросом. Верни до трёх ключей подходящих выводов в порядке важности через пробел."})
+                        keys = list(dict.fromkeys(choice.split()))
+                        if 1 <= len(keys) <= 3 and all(k in options for k in keys):
+                            answer = "\n".join(options[k] for k in keys) + "\n\n" + answer
+                    except LemonadeUnavailable as exc:
+                        pause = bool(exc.args and exc.args[0] in {"offline", "timeout", "model", "auth", "server"})
                 elif not answer:
                     phase = "model"
                     answer = await self.lemonade.complete(question, session.history, {})
                     answer = re.sub(r"\*\*(.+?)\*\*", r"\1", answer, flags=re.S)
-                    if re.search(
-                        r"(?i)\b(?:кв|лвк|тх|cwl|th\d*|зв[её]зд\w*|ратуш\w*|трипл\w*|кубк\w*|"
-                        r"атак\w*|соперник\w*|разрушенн\w*|клан\w*|рейд\w*)\b", answer
-                    ):
-                        answer = "Для игровых сведений укажи игрока, войну или сезон — я проверю данные клана."
                     session.history.append((question, answer))
         except LemonadeUnavailable as exc:
             reason = exc.args[0] if exc.args else "invalid"

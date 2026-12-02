@@ -42,6 +42,10 @@ def profile(row):
             f"{label}: войн {number(r.get('wars'))}, атак {number(used, possible if type(possible) is int else None)}/{number(possible)}. "
             f"Расчётное качество: {quality}."
         )
+        if r:
+            lines.append(f"Средние звёзды за атаку: {number(r.get('averageStars'), 3)}. "
+                         f"Цели ниже / равные / выше TH: " + " / ".join(
+                             number(r.get(key)) for key in ("lowerTH", "equalTH", "higherTH")))
     now = row.get("cwlCurrent") or {}
     if now.get("seasonId"):
         rounds = now.get("playedRounds")
@@ -173,6 +177,10 @@ def render(data):
             lines.append(
                 f"{name(p)}: {number(current.get('stars'))} звёзд, сыграно {number(current.get('playedRounds'), 7)} раундов."
             )
+            if "previous" in p:
+                old = p["previous"]
+                lines.append(f"Прошлая ЛВК {old.get('season') or NA}: в архиве подтверждено "
+                             f"{number(old.get('observedStars'), 21)} звёзд, наблюдаемых раундов {number(old.get('observedRounds'), 7)}.")
     elif "candidates" in data or (source == "selection" and "size" in data):
         lines = [
             "Рекомендация по данным подбора клана",
@@ -231,3 +239,27 @@ def render(data):
                     f"• {number(a.get('stars'), 3)} зв. · {stamp(a.get('ended'))}"
                 )
     return ("\n".join(lines) or "Подтверждённых данных нет.")[:1950]
+
+
+def interpretations(data):
+    """Eligible conclusions are derived from the same observation set as the report."""
+    options = {"coverage": "Вывод ограничен доступными наблюдениями. Для проверки динамики нужны сопоставимые бои за несколько периодов."}
+    mode = "cwlHistory" if data.get("mode") == "cwl" else "history"
+    players = data.get("players", [])
+    if len(players) == 2:
+        for field, label, ceiling in (("averageStars", "средним звёздам за атаку", 3),
+                                      ("qualityPct", "качеству атак с поправкой на цель", 100),
+                                      ("reliabilityPct", "доле использованных атак", 100)):
+            records = [p.get(mode) or {} for p in players]
+            values = [r.get(field) for r in records]
+            if any(number(v, ceiling) == NA for v in values) or values[0] == values[1]:
+                continue
+            if any(not r.get("attacksPossible") for r in records):
+                continue
+            hi = int(values[1] > values[0])
+            options[field] = (f"По {label} в этой выборке впереди {name(players[hi])}: "
+                              f"{values[hi]} против {values[1-hi]} у {name(players[1-hi])}. "
+                              "Для решения по составу сравни также сложность целей и число назначенных атак.")
+    if data.get("source") == "currentwar" and data.get("state") == "inWar":
+        options["live"] = "Бой продолжается. При планировании следующей атаки учитывай оставшиеся удары и доступные цели."
+    return options
