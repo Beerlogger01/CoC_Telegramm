@@ -322,9 +322,9 @@ async def top_players(request: Request, limit: int = 10):
 
 
 @app.get("/cwl")
-async def cwl(request: Request):
+async def cwl(request: Request, current_only: bool = False):
     try:
-        return await get_cwl_summary(get_http_client(request), get_redis(request), request.app.state.history)
+        return await get_cwl_summary(get_http_client(request), get_redis(request), request.app.state.history, current_only=current_only)
     except UnauthorizedError as exc:
         raise HTTPException(status_code=401, detail="CWL token invalid") from exc
     except ForbiddenError as exc:

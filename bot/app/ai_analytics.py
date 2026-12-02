@@ -513,7 +513,7 @@ async def gather_ai_context(
             state={"tags": tags, "mode": requested_mode},
         )
     if intent == "season":
-        facts = await backend("/cwl")
+        facts = await backend("/cwl?current_only=true")
         summary = fields(facts, "state", "seasonId", "season", "partial", "missingWars")
         if facts.get("seasonId"):
             summary.update(

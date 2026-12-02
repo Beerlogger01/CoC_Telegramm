@@ -487,3 +487,33 @@ def test_general_army_advice_and_joke_reach_chat(monkeypatch, tmp_path):
         finally:
             await h.shutdown()
     asyncio.run(scenario())
+
+
+def test_comparison_uses_selected_explanation_or_verified_fallback(monkeypatch, tmp_path):
+    async def scenario():
+        rows = [{"name": n, "history": {"averageStars": stars, "attacksUsed": 4,
+                 "attacksPossible": 4}} for n, stars in (("LEX", 3), ("Alex", 2))]
+        async def gather(question, **kwargs):
+            return AnalyticsResult(data={"source": "selection", "mode": "war", "players": rows})
+        replies = iter(["averageStars", "LEX набрал 999 звёзд", None])
+        async def handler(request):
+            reply = next(replies)
+            if reply is None:
+                raise httpx.ConnectError("offline", request=request)
+            return completion(reply)
+        monkeypatch.setattr(ai_chat, "gather_ai_context", gather)
+        h = configured_harness(monkeypatch, tmp_path, handler)
+        await h.initialize()
+        try:
+            await start(h)
+            for i in range(3):
+                await h.text("Сравни Alex и LEX по КВ")
+                await drain(h)
+                answer = h.sends()[-1]["text"]
+                assert "LEX" in answer and "999" not in answer and "4/4" in answer
+                if i == 0:
+                    assert "впереди LEX" in answer
+            assert not h.app.bot_data["ai"].sessions
+        finally:
+            await h.shutdown()
+    asyncio.run(scenario())
