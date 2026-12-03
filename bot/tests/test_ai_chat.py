@@ -625,3 +625,28 @@ def test_tactics_passes_selected_army_to_model_once(monkeypatch, tmp_path):
         finally:
             await h.shutdown()
     asyncio.run(scenario())
+
+
+def test_followup_waits_for_same_session(monkeypatch, tmp_path):
+    async def scenario():
+        gate = asyncio.Event()
+        async def handler(request):
+            await gate.wait()
+            return completion("Ответ: "+json.loads(request.content)["messages"][-1]["content"])
+        h = configured_harness(monkeypatch,tmp_path,handler)
+        await h.initialize()
+        try:
+            await start(h)
+            await h.text("Первая реплика")
+            await h.text("Вторая реплика")
+            assert "следующий вопрос" in h.sends()[-1]["text"]
+            await h.text("Третья реплика")
+            assert "уже в очереди" in h.sends()[-1]["text"]
+            gate.set()
+            await drain(h)
+            replies = [p["text"] for p in h.sends() if p["text"].startswith("Ответ:")]
+            assert replies == ["Ответ: Первая реплика","Ответ: Вторая реплика"]
+        finally:
+            gate.set()
+            await h.shutdown()
+    asyncio.run(scenario())

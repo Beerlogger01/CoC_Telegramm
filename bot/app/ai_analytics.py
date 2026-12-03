@@ -139,17 +139,24 @@ def topic(text):
     return None
 
 
-async def verified_leader(*, user_id, group_id, backend, bindings_store):
+async def verified_leader(**kwargs):
+    allowed, _ = await leadership_check(**kwargs)
+    return allowed
+
+
+async def leadership_check(*, user_id, group_id, backend, bindings_store):
     """Check current CoC role on a token-proven account in the configured clan."""
     if not settings.coc_clan_tag:
-        return False
+        return False, "Клан для проверки не настроен."
     try:
         accounts = await asyncio.to_thread(
             bindings_store.get_user_accounts, group_id, user_id
         )
         verified = {a.coc_player_tag for a in accounts if a.token_verified}
+        if not accounts:
+            return False, "Нет привязки аккаунта. Используй /bind."
         if not verified:
-            return False
+            return False, "Нужен подтверждённый аккаунт CoC. Подтверди владение через /bind."
         roster = await backend("/clan?fresh=true")
         members = roster["memberList"]
         if (
@@ -158,10 +165,11 @@ async def verified_leader(*, user_id, group_id, backend, bindings_store):
             or len({p["tag"] for p in members}) != len(members)
             or len(members) != roster.get("members")
         ):
-            return False
-        return highest_role(verified, members) in {"leader", "coLeader"}
+            return False, "Не удалось подтвердить полный состав клана. Повтори проверку позже."
+        role = highest_role(verified, members)
+        return role in {"leader", "coLeader"}, "У подтверждённых аккаунтов нет роли главы или соруководителя."
     except (LookupError, TypeError, ValueError, RuntimeError, OSError, httpx.HTTPError):
-        return False
+        return False, "Сервис проверки роли временно недоступен. Повтори /staff позже."
 
 
 async def gather_ai_context(
@@ -191,6 +199,92 @@ async def gather_ai_context(
     from app.game_terms import definition, normalize
     text = normalize(question)
     from app.game_knowledge import advice_context, army, card
+    from app.reasoning import local_fact, round_task, explain_round
+    if answer := local_fact(text):
+        return AnalyticsResult(reply=answer)
+    if any(q in text for q in ("что ты умеешь", "что ты вообще умеешь", "твои возможности")):
+        return AnalyticsResult(reply="Могу проверить ход ЛВК и доборы, сравнить игроков и предложить состав. /cwlplan — разведка и ротация, /guide — справочник, /army — состав для атаки. /staff проверяет полномочия руководства.")
+    if private and any(q in text for q in ("кто я", "сколько у меня аккаунтов", "мои аккаунты")):
+        accounts = await asyncio.to_thread(bindings_store.get_user_accounts, group_id, user_id)
+        tags = [a.coc_player_tag for a in accounts if a.token_verified]
+        return AnalyticsResult(reply=f"Подтверждённых аккаунтов: {len(tags)}. " + ", ".join(tags), state={"tags":tags})
+    task = round_task(text, previous)
+    exclude_self = "убрать" in text and ("меня" in text or previous.get("excludeSelf"))
+    if exclude_self and not private:
+        return AnalyticsResult(reply="Для сценария со своими привязками открой личный AI-чат.")
+    if exclude_self:
+        task = "team"
+    compare_actual = "состав" in text and "фактич" in text and ("рекоменд" in text or "прогноз" in text)
+    if task == "team" or exclude_self or compare_actual:
+        if private and not any(a.token_verified for a in await asyncio.to_thread(bindings_store.get_user_accounts, group_id, user_id)):
+            return AnalyticsResult(reply="Подтверди аккаунт через /bind для доступа к планировщику.")
+    if task in {"scout", "team"} or compare_actual:
+        plan = await plan_loader() if plan_loader else await backend("/cwl/planner")
+        if compare_actual:
+            row = max((r for r in plan.get("rounds", []) if r["state"] == "warEnded"), key=lambda r:r["number"], default={})
+            cmp = row.get("comparison")
+            if not cmp:
+                return AnalyticsResult(reply="Для последней завершённой ЛВК-войны нет пары из довоенной рекомендации и полного фактического состава.")
+            return AnalyticsResult(reply=f"Раунд {row['number']}. Вышли вместо рекомендованных: {', '.join(cmp['added']) or 'никто'}. Не участвовали: {', '.join(cmp['absent']) or 'никто'}. Ожидание {cmp['expected']} ⭐, факт {row['stars']}. Эффект замены по одному бою не измерить.")
+        row = next((r for r in plan.get("rounds", []) if r["number"] == plan.get("nextRound")), {})
+        if not row:
+            return AnalyticsResult(reply="Ближайший раунд ЛВК пока неизвестен.")
+        lines = [f"Раунд {row['number']} · {row.get('enemyName') or 'соперник неизвестен'}" +
+                 ("" if row.get("confirmedSchedule") else " (сценарий, порядок не подтверждён)")]
+        lines.append("Состав опубликован." if row.get("enemySource") == "confirmed" else "Состав противника оценочный.")
+        lines.append(", ".join(f"TH{th} × {n}" for th,n in row.get("enemyTownHalls", {}).items()))
+        if exclude_self:
+            accounts = await asyncio.to_thread(bindings_store.get_user_accounts, group_id, user_id)
+            own = [a.coc_player_tag for a in accounts if a.token_verified]
+            chosen = next((t for t in own if t.casefold() in text.split()), None)
+            if chosen is None and len(own) == 1:
+                chosen = own[0]
+            if chosen is None:
+                return AnalyticsResult(reply="Какой аккаунт исключить из сценария?" if own else "Нет подтверждённых аккаунтов.",
+                    choices=tuple((t,t) for t in own), state={"pending":"убрать меня", "excludeSelf":True, "options":own})
+            if chosen not in {p["tag"] for p in row.get("lineup", [])}:
+                return AnalyticsResult(reply="Этого аккаунта уже нет в рекомендуемом составе.")
+            if not plan_loader or not row.get("mutable"):
+                return AnalyticsResult(reply="Сценарий доступен только для открытого раунда.")
+            other = await plan_loader(exclude=(plan["seasonId"], row["number"], chosen))
+            changed = next((r for r in other.get("rounds", []) if r["number"] == row["number"]), {})
+            if changed.get("enemyTag") != row.get("enemyTag") or not changed.get("mutable"):
+                return AnalyticsResult(reply="Состояние раунда изменилось. Обнови прогноз.")
+            additions = [p["name"] for p in changed.get("lineup", []) if p["tag"] not in {m["tag"] for m in row["lineup"]}]
+            return AnalyticsResult(reply=f"Сценарий без {chosen}. Замена: {', '.join(additions) or 'нет'}. Ожидание наших звёзд: {row.get('expectedStars')} → {changed.get('expectedStars')}. Решение руководства сохранено.", state={"subject":"cwl"})
+        if task == "team":
+            lines.append(", ".join(p["name"] for p in row.get("lineup", [])))
+            if row.get("expectedStars") is not None:
+                lines.append(f"Ожидание по модели: {row['expectedStars']} против {row.get('expectedEnemyStars')}.")
+            lines.append("Подбор учитывает дисциплину, атаки по равным TH и оборону. Ротация ограничена запасом по звёздам.")
+        return AnalyticsResult(reply="\n".join(filter(None, lines)), state={"subject":"cwl"})
+    if task:
+        return AnalyticsResult(reply=explain_round(await backend("/cwl?current_only=true"), task), state={"subject":"cwl"})
+    if any(w in text for w in ("подъеби", "подколи", "прожарь")) and "атак" in text and ("мои" in text or "меня" in text):
+        if not private:
+            return AnalyticsResult(reply="Назови игровой тег для публичного разбора. Свои привязки можно обсудить в личке.")
+        accounts = await asyncio.to_thread(bindings_store.get_user_accounts, group_id, user_id)
+        actor = next((a.coc_player_tag for a in accounts if a.token_verified), None)
+        if not actor:
+            return AnalyticsResult(reply="Сначала подтверди игровой аккаунт через /bind.")
+        attacks = await backend("/analytics/attacks/" + quote(actor, safe=""))
+        scores = [h["stars"] for h in attacks.get("recentAttacks", [])[:4] if type(h.get("stars")) is int and 0 <= h["stars"] <= 3]
+        if not scores:
+            return AnalyticsResult(reply="Архив не содержит твоих недавних атак. Подкалывать пока не за что.")
+        fact = f"{actor} · последние атаки в архиве: " + ", ".join(map(str,scores)) + " ⭐."
+        return AnalyticsResult(model_context={"gameReference":fact, "format":"Одна короткая шутка о результате. Не добавляй цифр, имён, войск или событий."}, state={"tags":[actor]})
+    if any(w in text for w in ("систематически пропуска", "регулярно пропуска", "постоянно пропуска")):
+        mode = "cwl" if "лвк" in text else "war"
+        data = await backend("/next-war?mode=" + mode)
+        lines = []
+        for p in data.get("clanRanking", []):
+            record = p.get("cwlHistory" if mode == "cwl" else "history") or {}
+            missed = record.get("missedAttacks") or 0
+            if missed:
+                lines.append((missed, f"{p.get('name')}: пропущено {missed} из {record.get('attacksPossible','?')} атак за {record.get('wars','?')} войн."))
+        return AnalyticsResult(reply=("Архив " + ("ЛВК" if mode=="cwl" else "КВ") + ".\n" + "\n".join(v for _,v in sorted(lines,reverse=True)[:10])) if lines else "Подтверждённых пропусков в доступном архиве нет.")
+    if "рейтинг" in text and "атак" in text and not previous.get("tags") and "почему" in text and re.search(r"\d",text):
+        return AnalyticsResult(reply="Итоговый рейтинг объединяет развитие, качество и дисциплину с весами режима. Более высокий общий балл сам по себе не означает лучшую атаку. Для этой задачи сравни звёзды против равных TH, число атак и пропуски.")
     explanation = definition(text)
     if explanation:
         return AnalyticsResult(reply=explanation)
@@ -225,6 +319,8 @@ async def gather_ai_context(
             else:
                 lines.append(f"{tag}: подтверждённых участий в архиве нет.")
         return AnalyticsResult(reply="\n".join(lines), state=previous)
+    if previous.get("tags") and any(w in text for w in ("из них сильнее", "только атаки", "по обороне")):
+        text = "сравни " + " ".join(previous["tags"]).casefold() + " " + text
     intent = topic(text)
     if "лвк" in text and ("прошл" in text or "текущ" in text) and "зв" in text:
         intent = "season"
@@ -341,6 +437,8 @@ async def gather_ai_context(
                 "назначенными войнами подряд. Это повод обсудить участие; для решения "
                 "о звании нужны сведения об исполнении обязанностей."
             )
+        if intent == "promotion":
+            limits += " Критерии: минимум три войны, вклад от 75 при покрытии от 50%, без серии пропусков. Назначение соруководителем требует отдельной оценки доверия."
         if intent == "bonus":
             season = analysis.get("cwlSeason") or {}
             rows = [
@@ -358,7 +456,7 @@ async def gather_ai_context(
                         fields(player_facts(p), "tag", "name", "cwlCurrent")
                         for p in rows[:8]
                     ],
-                    "limits": "Рекомендации по дополнительным медалям. Восемь звёзд относятся к основной награде.",
+                    "limits": "Предварительный отбор за текущий сезон: минимум три завершённые войны, качество от 75%, без пропусков при полных данных. Восемь звёзд относятся к основной награде.",
                 },
                 sensitive=True,
             )
@@ -483,6 +581,11 @@ async def gather_ai_context(
         tags = list(dict.fromkeys([prior[0], *mentioned]))
     own = any(s in text for s in ("мой", "моих", "моём", "моем", "у меня", "мои", "про меня"))
     mine = []
+    if "сравни меня" in text and mentioned and private:
+        accounts = await asyncio.to_thread(bindings_store.get_user_accounts, group_id, user_id)
+        actor = next((a.coc_player_tag for a in accounts if a.token_verified and a.coc_player_tag in by_tag), None)
+        if actor:
+            tags = list(dict.fromkeys([actor, *mentioned]))
     if own and not mentioned:
         accounts = await asyncio.to_thread(
             bindings_store.get_user_accounts, group_id, user_id
@@ -626,6 +729,15 @@ async def gather_ai_context(
         "observedWarCount": report.get("observedWarCount"),
         "players": [player_facts(p) for p in picked[:8]],
     }
+    if tags and any(w in text for w in ("нормально атаку", "хорошо атаку", "только атаки")):
+        lines = []
+        for p in facts["players"]:
+            for key, label in (("history", "КВ"), ("cwlHistory", "ЛВК")):
+                rec = p.get(key) or {}
+                used, avg = rec.get("attacksUsed"), rec.get("averageStars")
+                if type(used) is int and used > 0 and type(avg) in (int,float) and 0 <= avg <= 3:
+                    lines.append(f"{p['name']} · {label}: {avg} ⭐ за атаку, использовано {used}/{rec.get('attacksPossible')}.")
+        return AnalyticsResult(reply="\n".join(lines + ["Вывод ограничен наблюдаемыми войнами."]) if lines else "Подтверждённых атак для сравнения нет.", state={"tags":tags,"mode":mode})
     if tags:
         missing = [tag for tag in tags if not any(p["tag"] == tag for p in picked)]
         if missing:

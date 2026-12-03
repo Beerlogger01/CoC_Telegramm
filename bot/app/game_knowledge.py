@@ -24,10 +24,15 @@ RECIPES = (
      "Ведьм поставь по краям, голема и вышибал направь в центр. Прыжком свяжи отсеки, пока голем держит огонь."),
     (7, 200, 6, {"Dragon": 10}, {"Rage Spell": 3},
      "Двумя драконами зачисти края. Основную группу выпускай между ними со стороны ближайшей ПВО."),
+    (9, 220, 9, {"Lava Hound": 2, "Balloon": 28, "Minion": 10},
+     {"Rage Spell": 3, "Haste Spell": 3},
+     "Сначала наметь путь от одной ПВО к другой. Гончие идут перед шарами, шары выпускай группами по защите. Миньонов оставь на зачистку."),
     (9, 220, 9, {"Dragon": 9, "Balloon": 8}, {"Rage Spell": 3, "Freeze Spell": 3},
      "Драконами сними крайние постройки. Шары отправь за ними, когда оборона уже занята драконами."),
 )
-FAMILIES = {"метател": "Thrower", "thrower": "Thrower", "вышибал": "Bowler", "боулер": "Bowler",
+# Fully upgraded Home Village camps, excluding Clan Castle reinforcements.
+CAMP_CAPACITY = (0,20,30,70,80,135,150,200,200,220,240,260,280,300,300,320,320,340,360,360)
+FAMILIES = {"миньон": "Minion", "шаров": "Balloon", "шара": "Balloon", "шары": "Balloon", "balloon": "Balloon", "гончи": "Lava Hound", "гонч": "Lava Hound", "метател": "Thrower", "thrower": "Thrower", "вышибал": "Bowler", "боулер": "Bowler",
             "электродракон": "Electro Dragon", "электрик": "Electro Dragon", "всадниц": "Root Rider", "дракон": "Dragon", "dragon": "Dragon", "йети": "Yeti", "ведьм": "Witch"}
 
 
@@ -39,6 +44,14 @@ TACTICS = {
     "Root Rider": "Всадницы открывают путь сквозь стены. Сначала убери здания по краям, иначе наземная группа может обойти подготовленный вход.",
     "Balloon": "Шары выбирают защитные сооружения. При планировании следующей цели учитывай расположение соседней обороны.",
 }
+
+EQUIPMENT_RU = {row["name"].casefold(): row["ru"] for row in CATALOG["items"] if row["kind"] == "equipment"}
+
+
+def equipment_name(name):
+    name = str(name or "?")
+    return EQUIPMENT_RU.get(name.casefold(), name)
+
 
 def find_item(text):
     text = text.casefold()
@@ -111,7 +124,7 @@ def advice_context(text, previous):
                              r"|как\s+(?:работает|использовать)\s+(?:эта|эту)\s+арми\w*"
                              r"|(?:объясни|расскажи)\s+тактику(?:\s+атаки)?)", text)):
         # No model-selected URLs or numbers: use the exact previous recipe.
-        reference = army_text(RECIPES[selected]).rsplit("\n", 1)[0]
+        reference = army_text(previous["army"].get("build") or RECIPES[selected]).rsplit("\n", 1)[0]
         return {"gameReference": reference,
                 "format": "Объясни тактику именно этого состава. Не изменяй количество или виды войск и заклинаний."}
     family_question = any(text.startswith("почему " + stem) for stem in FAMILIES)
@@ -138,19 +151,59 @@ async def army(text, previous, backend, bindings, group, user):
     th_follow = bool(re.fullmatch(
         r"(?:а\s+)?(?:теперь\s+)?(?:для\s+|на\s+|у меня\s+)?(?:тх|th|ратуш\w*)\s*\d{1,2}", text))
     family_follow = bool(family_in_text and re.fullmatch(
-        r"(?:а\s+)?(?:теперь\s+)?(?:с|через)\s+[\w-]+(?:\s+[\w-]+)?", text))
-    follow = bool(old and (alternative or account_follow or th_follow or family_follow))
+        r"(?:а\s+)?(?:теперь\s+|давай\s+)?(?:с|через)\s+[\w-]+(?:\s+[\w-]+)?", text))
+    capacity_query = "вместимост" in text and ("арм" in text or "лагер" in text)
+    remove_hounds = bool(old and "без гонч" in text)
+    if old.get("build") and any(w in text for w in ("снаряж", "экипиров")):
+        air = "Balloon" in old["build"][3]
+        pairs = (("Grand Warden","Eternal Tome"), ("Archer Queen","Giant Arrow" if air else "Invisibility Vial"))
+        result = [f"{ITEMS[hero]['ru']} — {equipment_name(item)}" for hero,item in pairs
+                  if old["th"] >= (11 if hero == "Grand Warden" else 9)]
+        return ("Варианты для этого состава: " + ", ".join(result) +
+                ". Проверь, открыты ли предметы на аккаунте. Выбор зависит от маршрута атаки."), previous
+    if old.get("build") and text.startswith(("замени ", "заменить ")):
+        parts = re.fullmatch(r"замени(?:ть)? (\d{1,2}|пять|два|три) (.+?) на (.+)", text)
+        if not parts:
+            return "Укажи количество и замену, например: замени 5 шаров на миньонов.", previous
+        def unit(label):
+            row = find_item(label)
+            return row["name"] if row and row["kind"] == "troops" else None
+        amount = {"пять":5, "два":2, "три":3}.get(parts[1]) or int(parts[1])
+        old_unit, new_unit = unit(parts[2]), unit(parts[3])
+        th, cap, factory, original, spells, tactic = old["build"]
+        if not old_unit or not new_unit or amount < 1 or original.get(old_unit,0) < amount:
+            return "Не нашёл такую замену в справочнике или в выбранном составе. Укажи оба войска.", previous
+        if not ITEMS[new_unit].get("th") or ITEMS[new_unit]["th"] > th or not ITEMS[new_unit].get("space"):
+            return "Для этой ратуши доступность замены не подтверждена.", previous
+        if old.get("available") is not None and new_unit not in old["available"]:
+            return "В открытых войсках профиля такой замены нет.", previous
+        units = original.copy()
+        units[old_unit] -= amount
+        if not units[old_unit]:
+            del units[old_unit]
+        free = cap - sum(ITEMS[n]["space"]*q for n,q in units.items())
+        qty = free // ITEMS[new_unit]["space"]
+        if not qty:
+            return "Для замены не хватает мест.", previous
+        units[new_unit] = units.get(new_unit,0) + qty
+        build = (th,cap,factory,units,spells,"Пользовательская замена. Проверь маршрут и прикрытие войск перед атакой.")
+        return army_text(build), {"army":{**old,"build":build}}
+    if old.get("build") and "мест осталось" in text:
+        _, capacity, _, units, _, _ = old["build"]
+        free = capacity - sum(ITEMS[n]["space"]*count for n,count in units.items())
+        return f"В расчёте для полностью улучшенных лагерей свободно {free} мест.", previous
+    follow = remove_hounds or bool(old and (alternative or account_follow or th_follow or family_follow))
     direct = bool(re.search(r"\b(?:арми\w*|микс\w*|сетап\w*|состав для атаки)\b", text))
     composition = any(word in text for word in ("состав", "войска", "пачку"))
     wants_loadout = bool(re.search(r"\b(?:чем атаковать|чем зайти|подбери войска)\b", text)
                          or (composition and family_in_text))
     # A previous army must not capture an unrelated player, ranking or war question.
-    if not (follow or direct or wants_loadout):
+    if not (follow or direct or wants_loadout or capacity_query):
         return None
     account = 1 if "втор" in text else old.get("account", 0) if follow and "основн" not in text else 0
     family = family_in_text or (old.get("family") if follow else None)
     state = {"family": family, "account": account}
-    if not family and re.search(r"\b(?:с|из|через|на)\s+(?!тх|th|ратуш|войн|кв|лвк|атак)[а-яa-z]", text):
+    if not capacity_query and not family and re.search(r"\b(?:с|из|через|на)\s+(?!тх|th|ратуш|войн|кв|лвк|атак)[а-яa-z]", text):
         return "Такого проверенного варианта пока нет. Есть составы с метателями, вышибалами и драконами.", {"army": state}
     th = int(explicit[1]) if explicit else old.get("th") if follow and account == old.get("account") else None
     availability = None
@@ -173,15 +226,34 @@ async def army(text, previous, backend, bindings, group, user):
     if not th:
         return "Для какой ратуши собрать армию? Напиши, например, TH16.", {"army": state}
     state["th"] = th
-    choices = [r for r in RECIPES if th >= r[0] and (not family or family in r[3])
+    if not 1 <= th < len(CAMP_CAPACITY):
+        return f"В справочнике ратуши до TH{CATALOG['maxTH']}. Для этого уровня состав неизвестен.", {"army":state}
+    cap = CAMP_CAPACITY[th]
+    if capacity_query:
+        return f"TH{th}: до {cap} мест в полностью улучшенных лагерях. Фактические уровни лагерей игрока API не передаёт.", {"army":state}
+    if remove_hounds:
+        family = "Balloon"
+    wanted = {name for stem,name in FAMILIES.items() if stem in text}
+    if remove_hounds:
+        wanted = {"Balloon"}
+    choices = [r for r in RECIPES if th >= r[0] and (not family or family in r[3]) and wanted <= r[3].keys()
+               and (not remove_hounds or "Lava Hound" not in r[3])
                and (availability is None or set(r[3]) | set(r[4]) <= availability)]
     if not choices:
         return f"Для TH{th} и этих войск у меня нет проверенного состава.", {"army": state}
     index = (old.get("index", -1) + 1) % len(choices) if follow and alternative else 0
     state["index"] = index
     state["recipe"] = RECIPES.index(choices[index])
+    recipe = choices[index]
+    units = dict(recipe[3])
+    fill = family if family in units else next(iter(units))
+    remaining = cap - sum(ITEMS[n]["space"]*qty for n,qty in units.items())
+    units[fill] += remaining // ITEMS[fill]["space"]
+    state["available"] = sorted(availability) if availability is not None else None
+    state["build"] = (th, cap, recipe[2], units, recipe[4], recipe[5])
+    state["family"] = family
     note = "Для этой заявки есть один вариант. " if follow and len(choices) == 1 else ""
     if th > CATALOG["maxTH"]:
         note += f"Справочник до TH{CATALOG['maxTH']}. Использую состав предыдущей ратуши. "
     return (f"{label}TH{th}. {note}Проверь вместимость своих лагерей и фабрик.\n"
-            + army_text(choices[index])), {"army": state}
+            + army_text(state["build"])), {"army": state}

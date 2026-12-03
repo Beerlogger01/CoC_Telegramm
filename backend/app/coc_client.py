@@ -381,6 +381,18 @@ async def get_cwl_summary(client: httpx.AsyncClient, redis: TTLCache,
                "season": group.get("apiSeason"), "partial": group["partial"],
                "standingsPartial": group["partial"] or not standings["standingsComplete"],
                "playerProgress": current_cwl_players(group, wars, clan_tag)}
+    from app.round_facts import inspect_side
+    own = [orient_war_for_clan(w, clan_tag) for w in wars if belongs_to(w, clan_tag)]
+    active = [w for w in own if w.get("state") == "inWar"]
+    if len(active) == 1:
+        war = active[0]
+        size = war.get("teamSize")
+        if type(size) is int and 0 < size <= 50 and war.get("attacksPerMember", 1) == 1:
+            home, enemy = war["clan"], war["opponent"]
+            summary["liveRound"] = {"number": war.get("_round"), "own": inspect_side(home, enemy, size),
+                                    "enemy": inspect_side(enemy, home, size)}
+    summary["roundStates"] = {state: sum(w.get("state") == state for w in own)
+                              for state in ("warEnded", "inWar", "preparation")}
     if current_only:
         return summary
     archived = await asyncio.to_thread(historical_cwl_wars, history, clan_tag, group)

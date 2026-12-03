@@ -41,6 +41,7 @@ class ChatSession:
     history: deque[tuple[str, str]]
     analytics: dict = field(default_factory=dict)
     task: asyncio.Task | None = None
+    pending: tuple | None = None
     brief: bool = False
     control: Message | None = None
     waiting: Message | None = None
@@ -294,10 +295,11 @@ class AIChat:
                 await self._remove_button(old)
 
     async def _queue(self, update, context, key, session, question):
-        if session.task is not None and not session.task.done():
-            await self._reply(update, "🤖 Я ещё отвечаю на предыдущий вопрос.")
+        busy = session.task is not None and not session.task.done()
+        if busy and session.pending is not None:
+            await self._reply(update, "Один вопрос уже в очереди. Подожди ответа или заверши чат.")
             return
-        if len(self.tasks) >= self.settings.ai_max_parallel:
+        if not busy and len(self.tasks) >= self.settings.ai_max_parallel:
             await self._reply(update, "🤖 AI занят. Повтори вопрос через несколько секунд.")
             if session.picker and update.callback_query:
                 await self._show_picker(update, session.picker)
@@ -319,13 +321,26 @@ class AIChat:
         recent.append(now)
         self.request_times.move_to_end(user_id)
         session.picker = None
-        session.task = asyncio.create_task(self._respond(update, context, key, session, question))
+        if busy:
+            session.pending = (update, context, question)
+            await self._reply(update, "Принял следующий вопрос. Отвечу после текущего.")
+            return
+
+        async def run():
+            item = (update, context, question)
+            while item and self.sessions.get(key) is session and self.allows(item[0]):
+                await self._respond(item[0], item[1], key, session, item[2])
+                item, session.pending = session.pending, None
+
+        session.task = asyncio.create_task(run())
         self.tasks.add(session.task)
         session.task.add_done_callback(self.tasks.discard)
 
     async def _respond(self, update, context, key, session, question):
         picker = None
         phase = "backend"
+        started = monotonic()
+        backend_done = None
         progress_started = False
         session.waiting = None
 
@@ -350,8 +365,9 @@ class AIChat:
                         group_id=self.settings.clan_group_id or 0,
                         private=update.effective_chat.type == "private", backend=self.backend,
                         bindings_store=self.bindings_store, previous=session.analytics,
-                        plan_loader=(lambda: self.plan_loader(context)) if self.plan_loader else None,
+                        plan_loader=(lambda **kw: self.plan_loader(context, **kw)) if self.plan_loader else None,
                     )
+                backend_done = monotonic()
                 if result.sensitive:
                     session.analytics = {}
                     session.history.clear()
@@ -371,7 +387,11 @@ class AIChat:
                                 "format": "Сопоставь наблюдения с вопросом. Верни до трёх ключей подходящих выводов в порядке важности через пробел."})
                             keys = list(dict.fromkeys(choice.split()))
                             if 1 <= len(keys) <= 3 and all(k in options for k in keys):
-                                answer = "\n".join(options[k] for k in keys) + "\n\n" + answer
+                                summary = "\n".join(options[k] for k in keys)
+                                if result.data.get("source") == "selection" and "почему" in question.casefold() and "подроб" not in question.casefold():
+                                    answer = summary
+                                else:
+                                    answer = summary + "\n\n" + answer
                         except LemonadeUnavailable as exc:
                             pause = bool(exc.args and exc.args[0] in {"offline", "timeout", "model", "auth", "server"})
                 elif not answer:
@@ -401,6 +421,8 @@ class AIChat:
             logger.warning("AI chat request failed (%s)", type(exc).__name__)
             answer = UNAVAILABLE
         finally:
+            logger.info("AI response timings backend=%.2fs total=%.2fs phase=%s",
+                        (backend_done or monotonic())-started, monotonic()-started, phase)
             # Once the progress send started, let it settle rather than losing its
             # message ID when the model finishes during Telegram delivery.
             if not progress_started:

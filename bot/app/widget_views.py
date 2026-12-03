@@ -4,6 +4,7 @@ from html import unescape
 from urllib.parse import quote
 
 from app.settings import settings
+from app.game_knowledge import equipment_name
 
 
 def row_name(value):
@@ -160,7 +161,7 @@ async def view(route, owner, storage, group, fetch):
             ):
                 d["r"].append(
                     [
-                        short(x.get("name")),
+                        short(equipment_name(x.get("name")) if kind == "equipment" else x.get("name"), 35),
                         "",
                         f"{x.get('level', '—')} / {x.get('maxLevel', '—')}",
                     ]

@@ -18,7 +18,7 @@ from app.ui import game_time
 
 LABELS = {
     "schedule": "⚔️ Следующий соперник",
-    "enemy": "🛡️ Предполагаемые 15 врага",
+    "enemy": "🛡️ Состав соперника",
     "team": "👥 Рекомендуемый состав",
     "rotation": "🔄 Ротация",
     "scout": "🔎 Разведка группы",
@@ -275,19 +275,31 @@ class CwlPlanner:
             }
         return options
 
-    async def load(self, context):
+    async def load(self, context, *, exclude=None):
         storage = context.application.bot_data["storage"]
         clan = settings.coc_clan_tag or ""
         options = await asyncio.to_thread(self._options, storage, clan, settings.clan_group_id or 0)
+        if exclude:
+            season, number, tag = exclude
+            if options.get("season") != season:
+                options = {"season": season}
+            options.setdefault("instructions", {}).setdefault(number, {})[tag] = "out"
         async with httpx.AsyncClient(timeout=max(44, settings.request_timeout_seconds)) as client:
             if options:
                 response = await client.post(build_url("/cwl/planner/evaluate"), json=options)
-                if response.status_code != 409:
+                if exclude or response.status_code != 409:
                     response.raise_for_status()
-                    return response.json()
+                    plan = response.json()
+                    if not exclude:
+                        from app.lineup_archive import observe
+                        await asyncio.to_thread(observe, self.store.path, clan, plan)
+                    return plan
             response = await client.get(build_url("/cwl/planner"))
             response.raise_for_status()
-            return response.json()
+            plan = response.json()
+            from app.lineup_archive import observe
+            await asyncio.to_thread(observe, self.store.path, clan, plan)
+            return plan
 
     async def _can_view(self, update, context):
         chat, user = update.effective_chat, update.effective_user
@@ -442,6 +454,6 @@ class CwlPlanner:
         except (httpx.HTTPError, sqlite3.Error):
             await self.send(update, "Изменение не сохранено. Попробуй снова позже.")
 
-async def load_effective_plan(context):
+async def load_effective_plan(context, **kwargs):
     """For authenticated analytics callers that already enforce the required role."""
-    return await context.application.bot_data["cwl_planner"].load(context)
+    return await context.application.bot_data["cwl_planner"].load(context, **kwargs)

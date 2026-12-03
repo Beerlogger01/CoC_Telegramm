@@ -255,7 +255,12 @@ class LemonadeClient:
                 content = message.get("content")
                 if message.get("tool_calls") or not isinstance(content, str) or not content.strip():
                     raise LemonadeUnavailable
-                return redact(content.strip(), secrets)[:MAX_REPLY_CHARS]
+                answer = redact(content.strip(), secrets)
+                if len(answer) <= MAX_REPLY_CHARS:
+                    return answer
+                prefix = answer[:MAX_REPLY_CHARS-1]
+                end = max(prefix.rfind(mark) for mark in (". ", "! ", "? ", "\n"))
+                return prefix[:end+1].rstrip() if end > len(prefix)//2 else prefix.rsplit(" ", 1)[0] + "…"
         except httpx.HTTPStatusError as exc:
             code = exc.response.status_code
             reason = {"401": "auth", "403": "auth", "404": "model", "413": "context"}.get(str(code))

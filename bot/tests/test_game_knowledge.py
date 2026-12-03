@@ -125,3 +125,15 @@ def test_complete_offline_catalog_level_search_pages_and_non_home_tables():
     assert "#16" in card("раздел troops 2")
     assert "townhall_level: 1" in card("star_bonus/#1")
     assert "нет записей" in card("раздел troops 999")
+
+
+def test_equipment_localized_with_original_ids_preserved():
+    from app.profile_ui import detail_text
+    from app.game_knowledge import equipment_name
+    names = [r for r in CATALOG["items"] if r["kind"] == "equipment"]
+    assert len(names) == 43
+    assert all(equipment_name(r["name"]) == r["ru"] != r["name"] for r in names)
+    data = {"heroEquipment":[{"name":"Frozen Arrow","level":13},{"name":"New <Item>","level":1}]}
+    rendered = detail_text(data, section="equipment")
+    assert "Ледяная стрела: ур. 13" in rendered and "New &lt;Item&gt;" in rendered
+    assert data["heroEquipment"][0]["name"] == "Frozen Arrow"
