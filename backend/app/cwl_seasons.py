@@ -183,9 +183,9 @@ class CwlSeasons:
             active = conn.execute("""SELECT s.season_id,s.api_season FROM cwl_active_group a
                 JOIN cwl_seasons s USING (clan_tag,season_id) WHERE a.clan_tag=?""",
                 (clan_tag,)).fetchone()
-            calendar_season = r"[0-9]{4}-(?:0[1-9]|1[0-2])"
+            calendar_season = r"[0-9]{4}-(?:0[1-9]|1[0-2])(?:-01)?"
             if (active and re.fullmatch(calendar_season, active["api_season"] or "")
-                    and re.fullmatch(calendar_season, api_season or "") and api_season < active["api_season"]):
+                    and re.fullmatch(calendar_season, api_season or "") and api_season[:7] < active["api_season"][:7]):
                 return None, [], {}
             now = datetime.now(timezone.utc).isoformat()
             conn.execute("""INSERT INTO cwl_seasons
@@ -294,9 +294,11 @@ class CwlSeasons:
 
     def observed_stars(self, clan_tag, season, player_tag):
         with self._connect() as conn:
-            rows = conn.execute("""SELECT payload FROM cwl_rounds JOIN cwl_seasons USING(clan_tag,season_id)
-                WHERE clan_tag=? AND api_season=? AND own_war=1 AND state_rank=3
-                ORDER BY round_number LIMIT 7""", (clan_tag, season)).fetchall()
+            seasons = conn.execute("SELECT season_id FROM cwl_seasons WHERE clan_tag=? AND api_season IN (?,?)",
+                                   (clan_tag, season, season+"-01")).fetchall()
+            rows = (conn.execute("""SELECT payload FROM cwl_rounds WHERE clan_tag=? AND season_id=?
+                AND own_war=1 AND state_rank=3 ORDER BY round_number LIMIT 7""",
+                (clan_tag, seasons[0][0])).fetchall() if len(seasons) == 1 else [])
         stars = []
         for (payload,) in rows:
             war = json.loads(payload)

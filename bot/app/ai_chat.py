@@ -339,7 +339,7 @@ class AIChat:
     async def _respond(self, update, context, key, session, question):
         picker = None
         phase = "backend"
-        started = monotonic()
+        started = data_started = monotonic()
         backend_done = None
         progress_started = False
         session.waiting = None
@@ -359,12 +359,30 @@ class AIChat:
             async with asyncio.timeout(self.settings.ai_timeout_seconds + 20):
                 if update.callback_query:
                     await self._panel(update, active=True)
+                round_choice = None
+                from app.reasoning import needs_round_interpretation, round_task
+                from app.game_terms import normalize
+                normalized = normalize(question)
+                if needs_round_interpretation(normalized, session.analytics) and not round_task(normalized, session.analytics):
+                    phase = "model"
+                    try:
+                        choice = await self.lemonade.complete(question, [], {
+                            "format":"Продолжение беседы о текущей ЛВК. Выбери только код задачи: ceiling (можем догнать по звёздам), unused (оставшиеся атаки), performance (причины счёта), overview (положение клана), scout (следующий соперник)."
+                        })
+                    except LemonadeUnavailable:
+                        choice = "overview"
+                    round_choice = choice.strip().lower()
+                    if round_choice not in {"ceiling","unused","performance","overview","scout"}:
+                        round_choice = "overview"
+                phase = "backend"
+                data_started = monotonic()
                 async with asyncio.timeout(18):
                     result = await gather_ai_context(
                         question, user_id=update.effective_user.id,
                         group_id=self.settings.clan_group_id or 0,
                         private=update.effective_chat.type == "private", backend=self.backend,
                         bindings_store=self.bindings_store, previous=session.analytics,
+                        round_choice=round_choice,
                         plan_loader=(lambda **kw: self.plan_loader(context, **kw)) if self.plan_loader else None,
                     )
                 backend_done = monotonic()
@@ -422,7 +440,7 @@ class AIChat:
             answer = UNAVAILABLE
         finally:
             logger.info("AI response timings backend=%.2fs total=%.2fs phase=%s",
-                        (backend_done or monotonic())-started, monotonic()-started, phase)
+                        (backend_done or monotonic())-data_started, monotonic()-started, phase)
             # Once the progress send started, let it settle rather than losing its
             # message ID when the model finishes during Telegram delivery.
             if not progress_started:
@@ -442,6 +460,8 @@ class AIChat:
             if pause:
                 self.sessions.pop(key, None)
                 answer += " Чат завершён. Для новой попытки открой /ai."
+                if session.pending:
+                    answer += " Вопрос из очереди отменён."
             if picker:
                 session.picker = picker
                 await self._show_picker(update, picker)

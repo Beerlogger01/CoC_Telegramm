@@ -233,7 +233,9 @@ async def army(text, previous, backend, bindings, group, user):
         return f"TH{th}: до {cap} мест в полностью улучшенных лагерях. Фактические уровни лагерей игрока API не передаёт.", {"army":state}
     if remove_hounds:
         family = "Balloon"
-    wanted = {name for stem,name in FAMILIES.items() if stem in text}
+    words = re.findall(r"[а-яёa-z]+", text)
+    wanted = {next(name for stem,name in FAMILIES.items() if stem in word)
+              for word in words if any(stem in word for stem in FAMILIES)}
     if remove_hounds:
         wanted = {"Balloon"}
     choices = [r for r in RECIPES if th >= r[0] and (not family or family in r[3]) and wanted <= r[3].keys()

@@ -54,7 +54,9 @@ def round_task(text, previous):
         return "team"
     if "лвк" in text and any(w in text for w in ("как дела", "как у нас", "как ид", "положение", "что у нас", "что по")):
         return "overview"
-    if context or "оставш" in text:
+    if "кв" in text.split() and "лвк" not in text:
+        return None
+    if context or "оставш" in text or "почему мы проигрываем" in text or "кажется мы проебали" in text:
         if "трипл" in text and ("если" in text or "оставш" in text):
             return "ceiling"
         if "кто" in text and any(w in text for w in ("не атаковал", "не ударил", "остал")):
@@ -101,3 +103,10 @@ def explain_round(data, task):
             lines.append(f"{hit['name']}: {hit['stars']} ⭐, TH{show(hit['th'])} → TH{show(hit['targetTH'])}.")
         lines.append("Это результаты текущего боя. До конца раунда оставшиеся атаки доступны.")
     return "\n".join(lines)
+
+
+def needs_round_interpretation(text, previous):
+    """Offer read-only round tools for ambiguous follow-ups about the match."""
+    if previous.get("subject") != "cwl":
+        return False
+    return bool(re.search(r"\b(?:шанс\w*|догн\w*|отыгр\w*|успе\w*|резерв\w*|добра\w*|вою\w*|выигр\w*|обгон\w*|побед\w*|отстава\w*)\b", text))

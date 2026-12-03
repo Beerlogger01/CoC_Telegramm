@@ -182,6 +182,7 @@ async def gather_ai_context(
     bindings_store,
     previous,
     plan_loader=None,
+    round_choice=None,
 ):
     selected = question.strip().upper()
     if previous.get("pending"):
@@ -204,11 +205,14 @@ async def gather_ai_context(
         return AnalyticsResult(reply=answer)
     if any(q in text for q in ("что ты умеешь", "что ты вообще умеешь", "твои возможности")):
         return AnalyticsResult(reply="Могу проверить ход ЛВК и доборы, сравнить игроков и предложить состав. /cwlplan — разведка и ротация, /guide — справочник, /army — состав для атаки. /staff проверяет полномочия руководства.")
-    if private and any(q in text for q in ("кто я", "сколько у меня аккаунтов", "мои аккаунты")):
+    if any(q in text for q in ("кто я", "сколько у меня аккаунтов", "мои аккаунты")):
         accounts = await asyncio.to_thread(bindings_store.get_user_accounts, group_id, user_id)
         tags = [a.coc_player_tag for a in accounts if a.token_verified]
-        return AnalyticsResult(reply=f"Подтверждённых аккаунтов: {len(tags)}. " + ", ".join(tags), state={"tags":tags})
+        return AnalyticsResult(reply=f"Подтверждённых аккаунтов: {len(tags)}." + (" " + ", ".join(tags) if private and tags else ""),
+                               state={"tags":tags} if private else {})
     task = round_task(text, previous)
+    if task is None and round_choice in {"ceiling", "unused", "performance", "overview", "scout"}:
+        task = round_choice
     exclude_self = "убрать" in text and ("меня" in text or previous.get("excludeSelf"))
     if exclude_self and not private:
         return AnalyticsResult(reply="Для сценария со своими привязками открой личный AI-чат.")
@@ -693,7 +697,7 @@ async def gather_ai_context(
             for player in summary.get("players", []):
                 player["previous"] = {}
                 try:
-                    month = date.fromisoformat(api_month + "-01")
+                    month = date.fromisoformat(api_month if len(api_month) == 10 else api_month + "-01").replace(day=1)
                     previous_month = (month - timedelta(days=1)).strftime("%Y-%m")
                     player["previous"] = await backend(
                         f"/analytics/cwl-stars/{previous_month}/{quote(player['tag'], safe='')}")
