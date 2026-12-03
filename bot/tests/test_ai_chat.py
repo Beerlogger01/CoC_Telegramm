@@ -543,3 +543,24 @@ def test_slow_reply_removes_progress_and_retires_old_keyboard(monkeypatch, tmp_p
             release.set()
             await h.shutdown()
     asyncio.run(scenario())
+
+
+def test_feedback_about_verbosity_is_local_and_changes_next_free_reply(monkeypatch, tmp_path):
+    async def scenario():
+        sent = []
+        async def handler(request):
+            sent.append(json.loads(request.content))
+            return completion("Нормально.")
+        h = configured_harness(monkeypatch, tmp_path, handler)
+        await h.initialize()
+        try:
+            await start(h)
+            await h.text("Хера ты запиздел!")
+            assert not sent and h.sends()[-1]["text"] == "Ладно. Короче."
+            await h.text("Ну как дела?")
+            await drain(h)
+            assert len(sent) == 1
+            assert "одном-двух" in sent[0]["messages"][-1]["content"]
+        finally:
+            await h.shutdown()
+    asyncio.run(scenario())

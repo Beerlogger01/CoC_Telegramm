@@ -41,6 +41,7 @@ class ChatSession:
     history: deque[tuple[str, str]]
     analytics: dict = field(default_factory=dict)
     task: asyncio.Task | None = None
+    brief: bool = False
     control: Message | None = None
     picker: Picker | None = None
     button_id: str = field(default_factory=lambda: secrets.token_hex(8))
@@ -234,6 +235,15 @@ class AIChat:
             return False
         if not question or question.startswith("/") or message.forward_origin:
             return True
+        if stop in {"хера ты запиздел", "нихера ты запиздел", "покороче", "давай короче", "короче давай"}:
+            was_brief = session.brief
+            session.brief = True
+            await self._reply(update, "Уже молчу." if was_brief else "Ладно. Короче.")
+            return True
+        if stop in {"можно подробнее", "давай подробно", "давай подробнее"}:
+            session.brief = False
+            if session.history:
+                question = "Подробнее поясни свой предыдущий ответ."
         session.touched = monotonic()
         if session.picker and question.casefold().startswith("поиск "):
             session.picker.search = question[6:].strip().casefold()[:80]
@@ -349,7 +359,8 @@ class AIChat:
                             pause = bool(exc.args and exc.args[0] in {"offline", "timeout", "model", "auth", "server"})
                 elif not answer:
                     phase = "model"
-                    answer = await self.lemonade.complete(question, session.history, {})
+                    style = {"style": "Ответь в одном-двух предложениях."} if session.brief else {}
+                    answer = await self.lemonade.complete(question, session.history, style)
                     answer = re.sub(r"\*\*(.+?)\*\*", r"\1", answer, flags=re.S)
                     session.history.append((question, answer))
         except LemonadeUnavailable as exc:
