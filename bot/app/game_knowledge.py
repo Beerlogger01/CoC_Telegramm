@@ -57,7 +57,14 @@ def find_item(text):
 
 
 def card(text):
+    from app.catalog_db import lookup
     row = find_item(text)
+    if not row or re.search(r"(?:уровень|ур\.?)\s*\d+$", text, re.I) or "/" in text or text.startswith(("раздел", "поля ", "перевод ")):
+        result = lookup(text)
+        if result:
+            return result
+        if "/" in text or re.search(r"(?:уровень|ур\.?)\s*\d+$", text, re.I):
+            return "Для этого объекта и уровня нет точной записи. Укажи название из /guide разделы."
     if row:
         lines = [f"{row['ru']} · {row['name']}"]
         if "space" in row:

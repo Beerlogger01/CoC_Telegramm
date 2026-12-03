@@ -13,7 +13,7 @@ from pathlib import Path
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.constants import ParseMode
 from telegram.error import BadRequest, TelegramError, Forbidden
-from app.navigation import callback_data, acknowledge, page_index, back_buttons, cancel_input_modes
+from app.navigation import callback_data, acknowledge, page_index, back_buttons, cancel_input_modes, screen_key
 
 logger = logging.getLogger(__name__)
 
@@ -158,7 +158,7 @@ class PollController:
 
     async def begin(self, update, context):
         if not await self.has_access(update, context):
-            await self.send(update, "Создать голосование может глава или соруководитель CoC в личке бота.")
+            await self.send(update, "Создать голосование может глава или соруководитель CoC.")
             return
         if not self.group_id:
             await self.send(update, "Сначала настрой группу клана (CLAN_GROUP_ID).")
@@ -167,6 +167,7 @@ class PollController:
             await self.send(update, "Заверши или отмени привязку аккаунта, затем открой /poll.")
             return
         cancel_input_modes(context)
+        context.user_data["draft_screen"] = screen_key(update)
         context.user_data["poll_draft"] = {"stage": "question", "options": []}
         await self.show(update, context)
 
@@ -234,7 +235,10 @@ class PollController:
     async def callback(self, update, context):
         await acknowledge(update)
         if not await self.has_access(update, context):
-            await self.send(update, "Доступ только руководству CoC в личке.")
+            await self.send(update, "Доступ только руководству CoC.")
+            return
+        if context.user_data.get("draft_screen") != screen_key(update):
+            await self.send(update, "Открой черновик в том чате, где он создан.")
             return
         action = callback_data(update).split(":")[1]
         if action == "cancel":

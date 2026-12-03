@@ -7,6 +7,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from itertools import combinations
 
+from app.cwl_seasons import deduplicate
 from app.account_strength import evaluate
 from app.coc_client import current_cwl_players, summarize_cwl
 
@@ -75,9 +76,9 @@ def attack_evidence(wars, clan_tag=None):
                 th = town_hall(member)
                 for attack in attacks:
                     defender = enemies.get(attack.get("defenderTag")) or {}
-                    if th and town_hall(defender) == th and type(attack.get("stars")) is int:
+                    if th and town_hall(defender) == th and type(attack.get("stars")) is int and 0 <= attack["stars"] <= 3:
                         stat["comparable"] += 1
-                        stat["comparableStars"] += min(3, max(0, attack["stars"]))
+                        stat["comparableStars"] += attack["stars"]
     return stats
 
 
@@ -120,7 +121,7 @@ def player(member, profiles, history, *, enemy=False, fallback_th=13):
     th = town_hall(profile) or town_hall(member)
     coverage, development = 0, None
     if profile:
-        score = evaluate({**profile, "townHallLevel": th})
+        score = profile.get("measurement") or evaluate({**profile, "townHallLevel": th})
         coverage, development = score["coverage"], score["development"]
     # Shrink development measurements towards the prior by observed category coverage.
     # Buildings are private. Their strength is represented by a TH/development proxy.
@@ -163,33 +164,45 @@ def attack_value(attacker, defender):
     return attacker.reliability * min(2.98, max(0.35, stars))
 
 
-def side_estimate(attackers, defenders, actual=None):
+def side_estimate(attackers, defenders, actual=None, assignments=None):
     """Pair stronger attacks with stronger bases, retaining any observed attack stars."""
     actual = actual or {}
     occupied = {}
-    used = set()
     for tag, member in roster(actual.get("members")).items():
         attacks = member.get("attacks") or []
         if attacks:
             attack = attacks[0]
             occupied[tag] = min(3, max(0, attack.get("stars") or 0))
-            if attack.get("defenderTag"):
-                used.add(attack["defenderTag"])
-    available = sorted((p for p in defenders if p.tag not in used), key=lambda p: (-(p.defense + p.defense_adjustment), p.tag))
+    best = Counter()
+    for member in roster(actual.get("members")).values():
+        for hit in member.get("attacks") or []:
+            target, stars = hit.get("defenderTag"), hit.get("stars")
+            if target and type(stars) is int and 0 <= stars <= 3:
+                best[target] = max(best[target], stars)
+    available = sorted((p for p in defenders if best[p.tag] < 3),
+                       key=lambda p: (-(p.defense + p.defense_adjustment), p.tag))
     remaining = sorted((p for p in attackers if p.tag not in occupied), key=lambda p: (-p.offense, p.tag))
-    pairs = zip(remaining, available)
-    forecast = {a.tag: attack_value(a, d) for a, d in pairs}
+    forecast = {}
+    gain = 0.0
+    for attacker in remaining:
+        if not available:
+            break
+        if actual and best:
+            target = max(available, key=lambda d: attack_value(attacker, d) - best[d.tag])
+        else:
+            target = available[0]
+        available.remove(target)
+        value = attack_value(attacker, target)
+        forecast[attacker.tag] = value
+        gain += max(0.0, value - best[target.tag])
+        if assignments is not None:
+            assignments.append({"attacker": attacker.name, "target": target.name, "targetTag": target.tag,
+                                "best": best[target.tag], "gain": round(max(0.0, value-best[target.tag]), 1)})
     # Multiple attacks on one base count only once towards the team's game total.
     observed_stars = actual.get("stars")
     if observed_stars is None:
-        best = Counter()
-        for member in roster(actual.get("members")).values():
-            for attack in member.get("attacks") or []:
-                target = attack.get("defenderTag")
-                if target and type(attack.get("stars")) is int:
-                    best[target] = max(best[target], min(3, attack["stars"]))
         observed_stars = sum(best.values())
-    return max(observed_stars, min(3 * len(attackers), observed_stars + sum(forecast.values()))), forecast
+    return max(observed_stars, min(3 * len(attackers), observed_stars + gain)), forecast
 
 
 def estimate(team, enemy, own_actual=None, enemy_actual=None):
@@ -199,6 +212,42 @@ def estimate(team, enemy, own_actual=None, enemy_actual=None):
     enemy_defenses = [*team, *([weak_slot] * max(0, SIZE - len(team)))]
     adverse, _ = side_estimate(enemy, enemy_defenses, enemy_actual)
     return own, adverse, forecasts
+
+
+def replay(wars):
+    """Walk forward using only known lineups, TH at battle and earlier ended rounds."""
+    finished = sorted((w for w in deduplicate(wars) if w.get("state") == "warEnded" and w.get("startTime")
+                       and w.get("endTime") and w.get("teamSize") == SIZE), key=lambda w: w["startTime"])
+    errors = []
+    margins = []
+    for war in finished:
+        sides = [war.get(key) or {} for key in ("clan", "opponent")]
+        if not all(len(roster(side.get("members"))) == SIZE and all(town_hall(m) for m in roster(side["members"]).values()) and type(side.get("stars")) is int
+                   and 0 <= side["stars"] <= 3 * SIZE for side in sides):
+            continue
+        prior = attack_evidence([w for w in finished if w["endTime"] <= war["startTime"] and w is not war])
+        teams = [[player(m, {}, prior, enemy=bool(i)) for m in roster(side["members"]).values()] for i, side in enumerate(sides)]
+        a, b, _ = estimate(*teams)
+        errors.extend([abs(a-sides[0]["stars"]), abs(b-sides[1]["stars"])])
+        margins.append(abs((a-b) - (sides[0]["stars"]-sides[1]["stars"])))
+    return {"wars": len(margins), "starsMAE": round(sum(errors)/len(errors), 1) if errors else None,
+            "marginMAE": round(sum(margins)/len(margins), 1) if margins else None}
+
+
+def scouting(tag, wars):
+    records = []
+    last = None
+    for war in sorted(wars, key=lambda w: w.get("startTime") or ""):
+        side, other = war_sides(war, tag)
+        if side.get("tag") != tag or war.get("state") != "warEnded":
+            continue
+        members = set(roster(side.get("members")))
+        records.append({"round": war.get("_round"), "enemy": other.get("name") or other.get("tag"),
+                        "stars": side.get("stars"), "against": other.get("stars"),
+                        "destruction": side.get("destructionPercentage"), "used": side.get("attacks"),
+                        "changes": len(members-last) if last and len(members)==len(last)==SIZE else None})
+        last = members
+    return records
 
 
 def objective(prediction):
@@ -315,6 +364,7 @@ def lineup(candidates, opponent, required, preferred, progress, opportunities, r
 
 
 def build_plan(group, wars, clan_tag, profiles, historic_wars, public_rosters, readiness, instructions):
+    wars = deduplicate(wars)
     clans = {c["tag"]: c for c in group.get("clans") or [] if c.get("tag")}
     state, season = group.get("state"), group.get("seasonId")
     summary = summarize_cwl(group, wars, clan_tag)
@@ -453,10 +503,15 @@ def build_plan(group, wars, clan_tag, profiles, historic_wars, public_rosters, r
             future.subtract(potential[number])
             team, prediction, reasons = lineup(candidates, opponent, required, preferred,
                                                None if partial_rewards else progress, future, ready)
+            chosen = {p.tag for p in team}
+            row["reserve"] = [p.display() for p in strongest(candidates) if p.tag not in chosen]
         else:
             continue
 
         ours, theirs, forecasts = prediction
+        if phase in {"inWar", "preparation"} and source == "confirmed":
+            row["targets"] = []
+            side_estimate(team, opponent, current, row["targets"])
         if team:
             scored = (current.get("stars") or 0) if phase == "inWar" else 0
             attacks_forecast += ours - scored
@@ -500,12 +555,17 @@ def build_plan(group, wars, clan_tag, profiles, historic_wars, public_rosters, r
         war.get("state") == "inWar" for war, _, _ in own_wars.values()
     ) and (match_models or season_closed) and all(t[1] != "unavailable" for t in opponents.values()):
         predicted_place = project_place(clans, wars, clan_tag, opponents, match_models)
-    return {**out, "status": "ok", "roundCount": count, "roundSlots": SIZE, "totalSlots": count * SIZE,
+    table = out["standings"]
+    second_gap = (max(0, table[1]["stars"] + 1 - summary["totalStars"])
+                  if not out["partial"] and len(table) >= 2 and summary["currentPlace"] and summary["currentPlace"] > 2 else None)
+    return {**out, "pointsToSecond": second_gap, "status": "ok", "roundCount": count, "roundSlots": SIZE, "totalSlots": count * SIZE,
             "usedOrPlannedSlots": used_slots, "registeredCount": len(registered_own),
             "registrationKnown": bool(registered_own), "projectedPlace": predicted_place,
             "projectedRemainingAttackStars": round(attacks_forecast, 1), "projectedRemainingLeaguePoints": round(league_points, 1),
+            "validation": replay(wars),
             "registration": [p.display() for p in strongest(players.values())],
-            "group": [{"tag": tag, "name": name, "rosterSource": source, "registeredCount": registered,
+            "group": [{"tag": tag, "name": name, "rosterSource": source, "registeredCount": registered, "results": scouting(tag, wars),
+                       "threats": [p.display() for p in strongest(observed)[:3]],
                        "strongestAvailableTownHalls": dict(sorted(Counter(p.th for p in observed if p.th).items(), reverse=True)),
                        "unknownTownHalls": sum(p.th is None for p in observed)}
                       for tag, (name, source, observed, registered) in opponents.items()]}

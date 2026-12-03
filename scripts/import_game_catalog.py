@@ -37,3 +37,40 @@ for kind in ("buildings", "traps", "troops", "spells", "heroes", "pets", "equipm
 catalog = {"revision": REVISION,
            "maxTH": max(r["level"] for r in buildings["Town Hall"]["levels"]), "items": rows}
 Path("bot/app/data/game.json").write_text(json.dumps(catalog, ensure_ascii=False, indent=1) + "\n")
+
+# Ship the complete upstream tables separately from the small hot army index.
+# The add-on opens this artifact read-only. Rebuilding never touches user databases.
+import sqlite3
+import tempfile
+import zlib
+from contextlib import closing
+
+def pack(value):
+    return zlib.compress(json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode())
+
+target = Path("bot/app/data/game.sqlite3")
+with tempfile.TemporaryDirectory(dir=target.parent) as stage:
+    output = Path(stage) / target.name
+    with closing(sqlite3.connect(output)) as db:
+        db.executescript("""
+            CREATE TABLE object(kind TEXT, ordinal INTEGER, name TEXT, ru TEXT, payload BLOB,
+                                PRIMARY KEY(kind,ordinal)) WITHOUT ROWID;
+            CREATE INDEX object_name ON object(name);
+            CREATE INDEX object_ru ON object(ru);
+            CREATE TABLE translation(tid TEXT PRIMARY KEY, payload BLOB) WITHOUT ROWID;
+            CREATE TABLE metadata(key TEXT PRIMARY KEY, value TEXT);
+        """)
+        db.executemany("INSERT INTO metadata VALUES(?,?)", [("revision", REVISION), ("sections", json.dumps(list(data)))])
+        for kind, entries in data.items():
+            for idx, row in enumerate(entries):
+                tid = (row.get("TID") or {}).get("name") if isinstance(row.get("TID"), dict) else None
+                db.execute("INSERT INTO object VALUES(?,?,?,?,?)", (kind, idx, str(row.get("name","")).casefold(),
+                           translations.get(tid, {}).get("RU","").casefold(), pack(row)))
+        db.executemany("INSERT INTO translation VALUES(?,?)", ((k,pack(v)) for k,v in translations.items()))
+        db.commit()
+        for kind, entries in data.items():
+            stored = db.execute("SELECT payload FROM object WHERE kind=? ORDER BY ordinal", (kind,))
+            assert [json.loads(zlib.decompress(value)) for value, in stored] == entries
+        assert {k: json.loads(zlib.decompress(v)) for k,v in db.execute("SELECT * FROM translation")} == translations
+        assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    output.replace(target)

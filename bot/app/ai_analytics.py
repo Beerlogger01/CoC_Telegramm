@@ -244,12 +244,16 @@ async def gather_ai_context(
         sensitive=True,
     )
     if sensitive:
-        if not private or not await verified_leader(
+        if intent == "plan" and private and not any(
+            a.token_verified for a in await asyncio.to_thread(bindings_store.get_user_accounts, group_id, user_id)
+        ):
+            return AnalyticsResult(reply="Для просмотра состава в личке подтверди аккаунт через /bind.")
+        if intent != "plan" and (not private or not await verified_leader(
             user_id=user_id,
             group_id=group_id,
             backend=backend,
             bindings_store=bindings_store,
-        ):
+        )):
             return denied
         if intent == "plan" and "кв" in text and "лвк" not in text:
             regular = await backend("/next-war?mode=war")
@@ -299,21 +303,19 @@ async def gather_ai_context(
                     "source": "cwl/planner",
                     "season": plan.get("seasonId"),
                     "status": plan.get("status"),
-                    "round": fields(
+                    "round": {**fields(
                         row,
                         "number",
                         "state",
                         "enemyName",
                         "rotation",
-                        "blockedRequired",
                         "enemySource",
                         "confirmedSchedule",
                         "enemyTownHalls",
-                        "lineup",
                         "risk",
                         "expectedStars",
                         "expectedEnemyStars",
-                    ),
+                    ), "lineup": [fields(p, "name", "tag", "townHallLevel", "expectedStars") for p in row.get("lineup", [])]},
                 },
                 sensitive=True,
             )

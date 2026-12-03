@@ -70,7 +70,7 @@ def _saved_war(war: dict, own: bool) -> dict:
     for side in ("clan", "opponent"):
         data = war.get(side) or {}
         compact = {key: data[key] for key in side_fields if key in data}
-        if isinstance(data.get("members"), list) and (own or war.get("state") != "warEnded"):
+        if isinstance(data.get("members"), list):
             compact["members"] = [
                 {**{key: member[key] for key in member_fields if key in member},
                  "attacks": [{key: attack[key] for key in attack_fields if key in attack}
@@ -275,7 +275,7 @@ class CwlSeasons:
     def _discard_enemy_details(conn, clan_tag: str, retained_season: str) -> None:
         conn.execute("""UPDATE cwl_rounds
             SET payload=json_remove(payload,'$.clan.members','$.opponent.members')
-            WHERE clan_tag=? AND season_id<>? AND own_war=0 AND state_rank IN (1,2)
+            WHERE clan_tag=? AND season_id<>? AND own_war=0 AND state_rank IN (1,2,3)
             AND (json_type(payload,'$.clan.members')='array'
                  OR json_type(payload,'$.opponent.members')='array')""", (clan_tag, retained_season))
 

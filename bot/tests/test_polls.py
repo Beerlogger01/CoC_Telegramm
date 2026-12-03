@@ -69,7 +69,7 @@ def test_draft_flow_and_publish_rechecks_leadership(tmp_path):
     access, send = AsyncMock(return_value=True), AsyncMock()
     controller = PollController(PollStore(str(tmp_path / "poll.db")), -100, access, send)
     query = SimpleNamespace(answer=AsyncMock(), data="poll:done")
-    update = SimpleNamespace(callback_query=query, effective_user=SimpleNamespace(id=1),
+    update = SimpleNamespace(callback_query=query, effective_user=SimpleNamespace(id=1), effective_chat=SimpleNamespace(id=1),
                              message=SimpleNamespace(text="Будем играть?"))
     context = SimpleNamespace(user_data={}, bot=SimpleNamespace(send_message=AsyncMock(return_value=SimpleNamespace(message_id=42))))
     asyncio.run(controller.begin(update, context))
@@ -90,6 +90,10 @@ def test_draft_flow_and_publish_rechecks_leadership(tmp_path):
     asyncio.run(controller.callback(update, context))
     context.bot.send_message.assert_not_awaited()
     access.return_value = True
+    update.effective_chat.id = -100
+    asyncio.run(controller.callback(update, context))
+    context.bot.send_message.assert_not_awaited()
+    update.effective_chat.id = 1
     asyncio.run(controller.callback(update, context))
     context.bot.send_message.assert_awaited_once()
     assert controller.store.get(1)["message_id"] == 42

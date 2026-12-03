@@ -63,7 +63,9 @@ async def collect_war_history(
         except Exception:
             logger.warning("Regular war unavailable; still collecting CWL")
         try:
-            _, cwl_wars = await get_current_cwl(client, cache, history)
+            group, cwl_wars = await get_current_cwl(client, cache, history)
+            from app.cwl_scout import collect
+            await collect(client, cache, history, normalize_tag(settings.coc_clan_tag), group)
             if cwl_wars:
                 logger.info("Reviewed %s CWL wars", len(cwl_wars))
         except asyncio.CancelledError:

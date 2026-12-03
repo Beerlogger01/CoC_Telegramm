@@ -50,7 +50,7 @@ def test_classic_planner_permissions_readiness_and_stale_season(monkeypatch, tmp
             await h.text("/cwl")
             await h.click("cwplan:schedule:0:0")
             assert "105 мест" in h.screen["text"] and "Enemy &lt;&amp;&gt;" in h.screen["text"]
-            assert not any(action.startswith(("cwplan:team:", "cwplan:rotation:")) for action in h.actions)
+            assert any(action.startswith(("cwplan:team:", "cwplan:rotation:")) for action in h.actions)
             await h.click("cwplan:enemy:1:0")
             assert "Scout &lt;&amp;&gt;" in h.screen["text"]
             await h.click("cwplan:rewards:1:0")
@@ -93,7 +93,7 @@ def test_classic_planner_permissions_readiness_and_stale_season(monkeypatch, tmp
             assert "105 мест" in h.screen["text"]
             assert "Team secret" not in h.screen["text"]
             await h.text(f"/cwlfix 1 {tag} out")
-            assert "Закреплён" not in h.screen["text"]
+            assert "Исключён" in h.screen["text"]
             h.chat = OWNER
             await h.text("/staff")
             await h.click("cwplan:team:0:0")

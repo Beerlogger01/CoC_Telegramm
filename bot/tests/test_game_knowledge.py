@@ -104,3 +104,24 @@ def test_tactical_advice_uses_previous_recipe_and_catalog():
         assert not advice_context("статистика второго аккаунта", state)
         backend.assert_not_awaited()
     asyncio.run(run())
+
+
+def test_complete_offline_catalog_level_search_pages_and_non_home_tables():
+    import json
+    import sqlite3
+    from contextlib import closing
+    from app.catalog_db import DATABASE
+
+    with closing(sqlite3.connect(f"{DATABASE.as_uri()}?mode=ro", uri=True)) as db:
+        meta = dict(db.execute("SELECT * FROM metadata"))
+        assert meta["revision"] == CATALOG["revision"]
+        assert len(json.loads(meta["sections"])) == 29
+        assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+        assert db.execute("SELECT count(*) FROM translation").fetchone()[0] == 1729
+    assert "dps: 210" in card("метатель уровень 2")
+    assert "уровень отсутствует" in card("метатель уровень 999")
+    assert "builder_leagues" in card("wood league v")
+    assert "star_bonus" in card("разделы")
+    assert "#16" in card("раздел troops 2")
+    assert "townhall_level: 1" in card("star_bonus/#1")
+    assert "нет записей" in card("раздел troops 999")
