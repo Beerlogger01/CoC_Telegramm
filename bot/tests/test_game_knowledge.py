@@ -55,3 +55,14 @@ def test_public_commands_work_without_ai(monkeypatch, tmp_path):
         finally:
             await h.shutdown()
     asyncio.run(run())
+
+
+def test_explicit_th_survives_alternative_with_a_linked_account():
+    async def run():
+        backend = AsyncMock(side_effect=AssertionError("explicit TH needs no profile"))
+        bindings = SimpleNamespace(get_user_accounts=lambda *args: [SimpleNamespace(coc_player_tag="#A", token_verified=True)])
+        first, state = await army("армия th16 метатели", {}, backend, bindings, 1, 2)
+        second, _ = await army("другую армию", state, backend, bindings, 1, 2)
+        assert "Метатель" in first and "Метатель" in second and first != second
+        backend.assert_not_awaited()
+    asyncio.run(run())

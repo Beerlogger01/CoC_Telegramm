@@ -2226,10 +2226,11 @@ async def army_command(update, context):
     private = update.effective_chat.type == "private"
     try:
         async with asyncio.timeout(12):
-            answer, state = await army("армия " + " ".join(context.args).casefold(), context.user_data.get("army_command", {}),
+            answer, state = await army("армия " + " ".join(context.args).casefold(), context.user_data.get("army_command", {}) if private else {},
                                    fetch_for_operations, context.application.bot_data["storage"] if private else None,
                                    settings.clan_group_id or 0, update.effective_user.id)
-        context.user_data["army_command"] = state
+        if private:
+            context.user_data["army_command"] = state
     except (httpx.HTTPError, RuntimeError, TimeoutError):
         answer = "Профиль недоступен. Укажи ратушу вручную, например /army TH16 метатели."
     await update.effective_message.reply_text(answer, parse_mode=None)

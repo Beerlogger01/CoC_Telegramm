@@ -96,7 +96,10 @@ async def army(text, previous, backend, bindings, group, user):
     th = int(explicit[1]) if explicit else old.get("th") if follow and account == old.get("account") else None
     availability = None
     label = ""
-    if not explicit:
+    manual = bool(explicit or (follow and old.get("manual") and account == old.get("account")
+                               and "аккаунт" not in text))
+    state["manual"] = manual
+    if not manual:
         links = await asyncio.to_thread(bindings.get_user_accounts, group, user) if bindings else []
         links = [link for link in links if link.token_verified]
         if len(links) > account:
