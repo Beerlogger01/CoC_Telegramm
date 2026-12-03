@@ -58,7 +58,11 @@ def lookup(query):
         cards = []
         for kind, blob in rows:
             obj = json.loads(zlib.decompress(blob))
-            label = f"{obj.get('name') or name} · {kind}" + (f" · {obj['village']}" if obj.get("village") else "")
+            title = obj.get("name") or name
+            if kind == "equipment":
+                from app.game_knowledge import equipment_name
+                title = equipment_name(title)
+            label = f"{title} · {kind}" + (f" · {obj['village']}" if obj.get("village") else "")
             if level:
                 fields = next((v for v in obj.get("levels", []) if v.get("level")==int(level[1])), None)
                 if fields is None:

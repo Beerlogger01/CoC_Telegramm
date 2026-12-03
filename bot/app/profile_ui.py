@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import html
+from app.game_knowledge import equipment_name
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 from app.navigation import bounded_lines, page_index
 
@@ -72,7 +73,8 @@ def detail_text(profile: dict, is_primary: bool = False, section: str = "info", 
                   f"Страница {page+1}/{max(1,(len(items)+11)//12)}"]
         for item in items[page*12:(page+1)*12]:
             village = " · база строителя" if item.get("village") == "builderBase" else ""
-            lines.append(f"• {html.escape(str(item.get('name') or '?')[:45])}: ур. {item.get('level','?')}{village}")
+            label = equipment_name(item.get("name")) if section == "equipment" else str(item.get("name") or "?")
+            lines.append(f"• {html.escape(label[:45])}: ур. {item.get('level','?')}{village}")
         if not items: lines.append("API пока не передал данные этого раздела.")
         return bounded_lines(lines)
     lines += [f"🏰 TH{profile.get('townHallLevel') or '?'} · 🛡️ {role}",
@@ -160,7 +162,7 @@ def progress_changes(data: dict) -> list[str]:
                 lines.append(f"• {label}: {item['from']} → {item['to']} ({item['delta']:+g})")
     for key,label in (("heroes","Герои"),("heroEquipment","Снаряжение")):
         for hero, change in changes.get(key, {}).items():
-            lines.append(f"• {label}: {html.escape(str(hero)[:35])} {change['from']} → {change['to']}")
+            lines.append(f"• {label}: {html.escape((equipment_name(hero) if key == 'heroEquipment' else str(hero))[:35])} {change['from']} → {change['to']}")
     metrics = data.get("metricChanges") or {}
     if strength := metrics.get("accountStrength"):
         lines.append(f"• Сила аккаунта: {strength['from']:g} → {strength['to']:g}")

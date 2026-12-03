@@ -41,7 +41,7 @@ from app.profile_ui import (profile_text, profile_keyboard, detail_text, detail_
                             delete_keyboard, progress_text, progress_keyboard, progress_changes)
 from app.polls import PollController, PollStore
 from app.operations import Operations, WarPlanStore
-from app.ai_analytics import verified_leader
+from app.ai_analytics import verified_leader, leadership_check
 from app.cwl_planner import CwlPlanner, load_effective_plan
 from app.reminders import ReminderStore
 from app.views import home_keyboard, hub_screen, cwl_screen, warlog_screen, war_review, welcome_text
@@ -387,7 +387,14 @@ async def has_operations_access(update, context):
 
 async def staff(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """CoC-leadership-only actions, based on ANY of the owner's verified alts."""
-    if ensure_group_chat(update) and await has_operations_access(update, context):
+    if not update.effective_user or not (ensure_private_chat(update) or update.effective_chat.id == settings.clan_group_id):
+        return
+    allowed, reason = await leadership_check(user_id=update.effective_user.id, group_id=settings.clan_group_id or 0,
+        backend=fetch_for_operations, bindings_store=context.application.bot_data["storage"])
+    if not allowed:
+        await send_or_edit_message(update, reason)
+        return
+    if ensure_group_chat(update):
         await send_or_edit_message(update, "🛡️ <b>Кабинет руководства CoC</b>\n"
             "Рекомендации и закрытые отчёты можно запросить из группы; содержимое отправляется лично. "
             "Решения о киках, повышениях и бонусах принимаются в игре.\n\n"
@@ -402,9 +409,6 @@ async def staff(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
                 InlineKeyboardButton("📊 Отчёт", callback_data="menu_captain")],
                [InlineKeyboardButton("Голосования", callback_data="menu_polls")],
                [InlineKeyboardButton("🏠 Штаб", callback_data="menu_home")]]))
-        return
-    if not await has_captain_access(update, context):
-        await send_or_edit_message(update, "🛡️ Нужен подтверждённый аккаунт главы или соруководителя CoC. Для проверки используй /bind #ТЕГ.")
         return
     rows = [
         [InlineKeyboardButton("⚔️ КВ · состав", callback_data="menu_nextwar"),

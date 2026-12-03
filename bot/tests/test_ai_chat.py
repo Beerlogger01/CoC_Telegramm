@@ -625,3 +625,54 @@ def test_tactics_passes_selected_army_to_model_once(monkeypatch, tmp_path):
         finally:
             await h.shutdown()
     asyncio.run(scenario())
+
+
+def test_followup_waits_for_same_session(monkeypatch, tmp_path):
+    async def scenario():
+        gate = asyncio.Event()
+        async def handler(request):
+            await gate.wait()
+            return completion("Ответ: "+json.loads(request.content)["messages"][-1]["content"])
+        h = configured_harness(monkeypatch,tmp_path,handler)
+        await h.initialize()
+        try:
+            await start(h)
+            await h.text("Первая реплика")
+            await h.text("Вторая реплика")
+            assert "следующий вопрос" in h.sends()[-1]["text"]
+            await h.text("Третья реплика")
+            assert "уже в очереди" in h.sends()[-1]["text"]
+            gate.set()
+            await drain(h)
+            replies = [p["text"] for p in h.sends() if p["text"].startswith("Ответ:")]
+            assert replies == ["Ответ: Первая реплика","Ответ: Вторая реплика"]
+        finally:
+            gate.set()
+            await h.shutdown()
+    asyncio.run(scenario())
+
+
+def test_ambiguous_round_question_uses_only_allowed_read_operation(monkeypatch,tmp_path):
+    async def scenario():
+        requests = []
+        async def handler(request):
+            requests.append(request)
+            return completion("ceiling")
+        h = configured_harness(monkeypatch,tmp_path,handler)
+        await h.initialize()
+        try:
+            ai = h.app.bot_data["ai"]
+            async def backend(path):
+                assert path == "/cwl?current_only=true"
+                return {"liveRound":{"own":{"score":35,"maximum":37,"unused":["A"]},
+                                     "enemy":{"name":"Enemy","score":32,"maximum":36,"unused":["B"]}}}
+            ai.backend = backend
+            await start(h)
+            await h.text("Как дела на ЛВК?")
+            await drain(h)
+            await h.text("Можем догнать?")
+            await drain(h)
+            assert "37:36" in h.sends()[-1]["text"] and len(requests)==1
+        finally:
+            await h.shutdown()
+    asyncio.run(scenario())

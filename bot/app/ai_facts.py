@@ -169,7 +169,7 @@ def render(data):
         ]
     elif source == "cwl":
         lines = [
-            f"ЛВК · данные группы CoC · сезон {data.get('seasonId') or NA}",
+            f"ЛВК · данные группы CoC · сезон {data.get('season') or NA}",
             f"Наблюдаемые раунды: {number(data.get('observedRounds'), 7)}. "
             f"Звёзды клана: {'не менее ' if data.get('ownScoreComplete') is False or data.get('partial') else ''}{number(data.get('totalStars'))}.",
             *(["Таблица группы неполная; точное место не подтверждено."] if data.get("standingsComplete") is False else []),
@@ -238,9 +238,12 @@ def render(data):
             )
             for a in p.get("recentAttacks", [])[:4]:
                 lines.append(
-                    f"• {number(a.get('stars'), 3)} зв. · {stamp(a.get('ended'))}"
+                    f"• {number(a.get('stars'), 3)} зв. · война завершилась {stamp(a.get('ended'))}"
                 )
-    return ("\n".join(lines) or "Подтверждённых данных нет.")[:1950]
+    report = "\n".join(lines) or "Подтверждённых данных нет."
+    if len(report) > 3700:
+        report = report[:3660].rsplit("\n", 1)[0] + "\n… Остальные записи доступны в меню."
+    return report
 
 
 def interpretations(data):

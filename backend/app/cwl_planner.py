@@ -496,6 +496,8 @@ def build_plan(group, wars, clan_tag, profiles, historic_wars, public_rosters, r
                "startTime": war.get("startTime"), "endTime": war.get("endTime"),
                "stars": current.get("stars"), "enemyStars": other.get("stars")}
         out["rounds"].append(row)
+        if phase == "warEnded":
+            row["actual"] = {tag: m.get("name") or tag for tag,m in roster(current.get("members")).items()}
         if phase in {"warEnded", "unavailable"}:
             used_slots += len(roster(current.get("members")))
             continue

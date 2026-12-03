@@ -239,7 +239,7 @@ def test_full_group_membership_and_single_assignment_per_round(tmp_path):
 
 def test_player_archive_observes_only_requested_api_month(tmp_path):
     store = WarHistory(str(tmp_path / "history.db")).cwl
-    for month, tag, stars in (("2026-11", "#A", 2), ("2026-12", "#B", 3)):
+    for month, tag, stars in (("2026-11-01", "#A", 2), ("2026-12-01", "#B", 3)):
         store.sync(CLAN, season(month, tags=[tag]), [war(tag, month, stars=stars)])
     assert store.observed_stars(CLAN, "2026-11", PLAYER) == {
         "season": "2026-11", "observedRounds": 1, "observedStars": 2}
