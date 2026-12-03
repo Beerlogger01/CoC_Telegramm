@@ -25,3 +25,14 @@ def test_current_player_progress_and_past_seasons_have_separate_screens():
     assert any(button.callback_data == "cwl:history:0" for row in keyboard.inline_keyboard for button in row)
     history, _ = cwl_screen(payload, view="history")
     assert "2026-11" in history and "&lt;player&gt;" not in history
+
+
+def test_unknown_cwl_score_is_not_rendered_as_zero_or_none():
+    data = {"state": "inWar", "totalStars": 35, "ownScoreComplete": False,
+            "standingsComplete": False, "currentPlace": None,
+            "rounds": [{"roundNumber": 1, "enemy": "Opp", "result": "unknown",
+                        "stars": 35, "enemyStars": None}]}
+    msg = format_cwl_message(data)
+    assert "≥35" in msg and "35 : —" in msg and "None" not in msg
+    detail, _ = cwl_screen(data, view="round", round_number=1)
+    assert "35 : —" in detail and "None" not in detail

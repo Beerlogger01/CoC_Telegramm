@@ -12,7 +12,7 @@ from collections import OrderedDict, deque
 from dataclasses import dataclass, field
 from time import monotonic
 
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, LinkPreviewOptions
+from telegram import Message, InlineKeyboardButton, InlineKeyboardMarkup, LinkPreviewOptions
 from telegram.error import TelegramError
 
 from app.ai_analytics import gather_ai_context
@@ -41,6 +41,9 @@ class ChatSession:
     history: deque[tuple[str, str]]
     analytics: dict = field(default_factory=dict)
     task: asyncio.Task | None = None
+    brief: bool = False
+    control: Message | None = None
+    waiting: Message | None = None
     picker: Picker | None = None
     button_id: str = field(default_factory=lambda: secrets.token_hex(8))
 
@@ -91,6 +94,10 @@ class AIChat:
 
     def _stop(self, key):
         if session := self.sessions.pop(key, None):
+            if session.control:
+                cleanup = asyncio.create_task(self._remove_button(session.control))
+                self.tasks.add(cleanup)
+                cleanup.add_done_callback(self.tasks.discard)
             if session.task is not None:
                 session.task.cancel()
             return True
@@ -108,18 +115,50 @@ class AIChat:
     async def end_button(self, update):
         key = screen_key(update)
         session = self._active(key)
-        await acknowledge(update)
-        if session and update.callback_query.data == "ai-end:" + session.button_id:
+        if (session and session.control and update.callback_query.message
+                and update.callback_query.message.message_id == session.control.message_id
+                and update.callback_query.data == "ai-end:" + session.button_id):
+            await acknowledge(update)
             self._stop(key)
-            await self._panel(update, stopped=True)
+            await self._reply(update, "AI-чат завершён.")
+        else:
+            with suppress(TelegramError):
+                await update.callback_query.answer(
+                    "Эта кнопка устарела или относится к другому чату. Открой /ai.",
+                    show_alert=True,
+                )
 
-    async def _reply(self, update, text):
+    @staticmethod
+    async def _remove_button(message):
+        # A navigator panel can have been edited in place into an unrelated menu.
+        for screen in navigator.screens.values():
+            current = screen.message
+            if (current and current.chat_id == message.chat_id
+                    and current.message_id == message.message_id and current.reply_markup != message.reply_markup):
+                return
+        with suppress(TelegramError):
+            await message.edit_reply_markup(reply_markup=None)
+
+    async def _reply(self, update, text, *, transient=False):
         session = self._active(screen_key(update))
         markup = InlineKeyboardMarkup([[InlineKeyboardButton("Завершить чат", callback_data="ai-end:" + session.button_id)]]) if session else None
         result = await update.effective_message.reply_text(
             text, parse_mode=None, reply_markup=markup, link_preview_options=LinkPreviewOptions(is_disabled=True)
         )
         self.answers.append((result.chat.id, result.message_id))
+        if session:
+            if transient:
+                # Record delivery before any further await (e.g. retiring an old keyboard).
+                session.waiting = result
+            if self.sessions.get(screen_key(update)) is session:
+                old, session.control = session.control, result
+                if old and old.message_id != result.message_id:
+                    await self._remove_button(old)
+            else:
+                # The session was closed while Telegram was delivering this message.
+                with suppress(TelegramError):
+                    await result.delete()
+        return result
 
     async def _panel(self, update, *, active=False, stopped=False, busy=False):
         if busy:
@@ -139,7 +178,11 @@ class AIChat:
             [InlineKeyboardButton("Начать чат", callback_data="ai:start")]
         ]
         rows.append([InlineKeyboardButton("🏠 Штаб", callback_data="menu_home")])
-        await navigator.render(update, text, parse_mode=None, reply_markup=InlineKeyboardMarkup(rows))
+        panel = await navigator.render(update, text, parse_mode=None, reply_markup=InlineKeyboardMarkup(rows))
+        if active and (session := self._active(screen_key(update))):
+            old, session.control = session.control, panel
+            if old and panel and old.message_id != panel.message_id:
+                await self._remove_button(old)
 
     async def show(self, update, context):
         if not self.allows(update):
@@ -204,6 +247,15 @@ class AIChat:
             return False
         if not question or question.startswith("/") or message.forward_origin:
             return True
+        if stop in {"хера ты запиздел", "нихера ты запиздел", "покороче", "давай короче", "короче давай"}:
+            was_brief = session.brief
+            session.brief = True
+            await self._reply(update, "Уже молчу." if was_brief else "Ладно. Короче.")
+            return True
+        if stop in {"можно подробнее", "давай подробно", "давай подробнее"}:
+            session.brief = False
+            if session.history:
+                question = "Подробнее поясни свой предыдущий ответ."
         session.touched = monotonic()
         if session.picker and question.casefold().startswith("поиск "):
             session.picker.search = question[6:].strip().casefold()[:80]
@@ -234,8 +286,12 @@ class AIChat:
         search_hint = "Введи «поиск имя» или «поиск #тег»."
         if not matches:
             search_hint = "Игроки не найдены. " + search_hint
-        await navigator.render(update, picker.text + "\n\n" + search_hint, parse_mode=None,
-                               reply_markup=InlineKeyboardMarkup(rows))
+        panel = await navigator.render(update, picker.text + "\n\n" + search_hint, parse_mode=None,
+                                       reply_markup=InlineKeyboardMarkup(rows))
+        if session := self._active(screen_key(update)):
+            old, session.control = session.control, panel
+            if old and panel and old.message_id != panel.message_id:
+                await self._remove_button(old)
 
     async def _queue(self, update, context, key, session, question):
         if session.task is not None and not session.task.done():
@@ -270,13 +326,20 @@ class AIChat:
     async def _respond(self, update, context, key, session, question):
         picker = None
         phase = "backend"
+        progress_started = False
+        session.waiting = None
+
         async def progress():
+            nonlocal progress_started
             await asyncio.sleep(1.5)
             if self.sessions.get(key) is session:
-                await self._reply(update, "Получаю статистику…" if phase == "backend" else "Анализирую…")
+                progress_started = True
+                await self._reply(update, "Получаю статистику…" if phase == "backend" else "Анализирую…",
+                                  transient=True)
 
         notice = asyncio.create_task(progress())
         pause = False
+        model_context = {}
         try:
             async with asyncio.timeout(self.settings.ai_timeout_seconds + 20):
                 if update.callback_query:
@@ -301,18 +364,22 @@ class AIChat:
                     answer = render(result.data)
                     phase = "model"
                     options = interpretations(result.data)
-                    try:
-                        choice = await self.lemonade.complete(
-                            question, [], {"observations": answer, **options,
-                            "format": "Сопоставь наблюдения с вопросом. Верни до трёх ключей подходящих выводов в порядке важности через пробел."})
-                        keys = list(dict.fromkeys(choice.split()))
-                        if 1 <= len(keys) <= 3 and all(k in options for k in keys):
-                            answer = "\n".join(options[k] for k in keys) + "\n\n" + answer
-                    except LemonadeUnavailable as exc:
-                        pause = bool(exc.args and exc.args[0] in {"offline", "timeout", "model", "auth", "server"})
+                    if len(options) > 1:
+                        try:
+                            choice = await self.lemonade.complete(
+                                question, [], {"observations": answer, **options,
+                                "format": "Сопоставь наблюдения с вопросом. Верни до трёх ключей подходящих выводов в порядке важности через пробел."})
+                            keys = list(dict.fromkeys(choice.split()))
+                            if 1 <= len(keys) <= 3 and all(k in options for k in keys):
+                                answer = "\n".join(options[k] for k in keys) + "\n\n" + answer
+                        except LemonadeUnavailable as exc:
+                            pause = bool(exc.args and exc.args[0] in {"offline", "timeout", "model", "auth", "server"})
                 elif not answer:
                     phase = "model"
-                    answer = await self.lemonade.complete(question, session.history, {})
+                    model_context = dict(result.model_context)
+                    if session.brief:
+                        model_context["style"] = "Ответь в одном-двух предложениях."
+                    answer = await self.lemonade.complete(question, session.history, model_context)
                     answer = re.sub(r"\*\*(.+?)\*\*", r"\1", answer, flags=re.S)
                     session.history.append((question, answer))
         except LemonadeUnavailable as exc:
@@ -323,6 +390,8 @@ class AIChat:
                         "timeout":"Истекло время генерации.", "invalid":"Некорректный ответ модели."}
             pause = reason in {"offline", "timeout", "model", "auth", "server"}
             answer = "AI недоступен. " + messages.get(reason, messages["invalid"])
+            if reference := model_context.get("gameReference"):
+                answer += "\n\nПроверенная справка:\n" + reference
             logger.warning("AI request failed: %s", reason)
         except (httpx.HTTPError, TimeoutError, RuntimeError):
             answer = "Статистика CoC временно недоступна." if phase == "backend" else "Истекло время генерации."
@@ -332,13 +401,21 @@ class AIChat:
             logger.warning("AI chat request failed (%s)", type(exc).__name__)
             answer = UNAVAILABLE
         finally:
-            notice.cancel()
+            # Once the progress send started, let it settle rather than losing its
+            # message ID when the model finishes during Telegram delivery.
+            if not progress_started:
+                notice.cancel()
             with suppress(asyncio.CancelledError, TelegramError):
                 await notice
+            if session.waiting and self.sessions.get(key) is not session:
+                with suppress(TelegramError):
+                    await session.waiting.delete()
+                session.waiting = None
 
         # A stop action removes the exact session and cancels its request.
         if self.sessions.get(key) is not session or not self.allows(update):
             return
+        delivered = False
         try:
             if pause:
                 self.sessions.pop(key, None)
@@ -348,5 +425,22 @@ class AIChat:
                 await self._show_picker(update, picker)
             else:
                 await self._reply(update, answer)
+            delivered = True
         except TelegramError as exc:
             logger.warning("Could not deliver AI reply (%s)", type(exc).__name__)
+        finally:
+            waiting, session.waiting = session.waiting, None
+            if waiting:
+                if delivered or self.sessions.get(key) is not session:
+                    with suppress(TelegramError):
+                        await waiting.delete()
+                elif session.control and session.control.message_id == waiting.message_id:
+                    # Keep the only usable exit button when final delivery fails.
+                    with suppress(TelegramError):
+                        await waiting.edit_text(
+                            "Не удалось доставить ответ. Повтори вопрос или заверши чат.",
+                            reply_markup=waiting.reply_markup,
+                        )
+                else:
+                    with suppress(TelegramError):
+                        await waiting.delete()

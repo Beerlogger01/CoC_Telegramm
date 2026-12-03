@@ -242,7 +242,7 @@ def test_picker_rejects_spoofing_and_preserves_intent(monkeypatch, tmp_path):
             assert not payloads
             await h.click(action)
             await drain(h)
-            assert len(payloads) == 1
+            assert not payloads
             assert tag in h.sends()[-1]["text"]
             assert h.app.bot_data["ai"].sessions[(OWNER, OWNER)].analytics["tags"] == [tag]
         finally:
@@ -307,7 +307,7 @@ def test_privileged_answer_never_enters_history_and_binding_stays_local(monkeypa
             await h.text("План руководства")
             await drain(h)
             assert "Особый план" in h.sends()[-1]["text"]
-            assert len(payloads) == 2
+            assert len(payloads) == 1
             await h.text("Ещё вопрос")
             await drain(h)
             assert [m["role"] for m in payloads[-1]] == ["system", "user"]
@@ -317,7 +317,7 @@ def test_privileged_answer_never_enters_history_and_binding_stays_local(monkeypa
             assert h.context.user_data["awaiting_player_token"]
             await h.text("game-token-fixture")
             await drain(h)
-            assert len(payloads) == 3
+            assert len(payloads) == 2
             assert h.players[1]["tag"] in {b.coc_player_tag for b in h.storage.get_user_accounts(GROUP, OWNER)}
         finally:
             await h.shutdown()
@@ -480,10 +480,12 @@ def test_general_army_advice_and_joke_reach_chat(monkeypatch, tmp_path):
         await h.initialize()
         try:
             await start(h)
-            for question in ("Какой армией лучше атаковать TH19?", "Расскажи жёсткую шутку про неудачный трипл"):
-                await h.text(question)
-                await drain(h)
-                assert "трипл уже пишет завещание" in h.sends()[-1]["text"]
+            await h.text("Какой армией лучше атаковать TH19?")
+            await drain(h)
+            assert "CopyArmy" in h.sends()[-1]["text"]
+            await h.text("Расскажи жёсткую шутку про неудачный трипл")
+            await drain(h)
+            assert "трипл уже пишет завещание" in h.sends()[-1]["text"]
         finally:
             await h.shutdown()
     asyncio.run(scenario())
@@ -514,6 +516,112 @@ def test_comparison_uses_selected_explanation_or_verified_fallback(monkeypatch, 
                 if i == 0:
                     assert "впереди LEX" in answer
             assert not h.app.bot_data["ai"].sessions
+        finally:
+            await h.shutdown()
+    asyncio.run(scenario())
+
+
+def test_slow_reply_removes_progress_and_retires_old_keyboard(monkeypatch, tmp_path):
+    async def scenario():
+        release = asyncio.Event()
+        async def handler(request):
+            await release.wait()
+            return completion("Ответ на вопрос")
+        h = configured_harness(monkeypatch, tmp_path, handler)
+        await h.initialize()
+        try:
+            await start(h)
+            await h.text("Привет")
+            await asyncio.sleep(1.7)
+            assert "Анализирую" in h.sends()[-1]["text"]
+            release.set()
+            await drain(h)
+            assert h.sends()[-1]["text"] == "Ответ на вопрос"
+            assert any(n == "deleteMessage" for n, _ in h.request.calls)
+            assert any(n == "editMessageReplyMarkup" for n, _ in h.request.calls)
+        finally:
+            release.set()
+            await h.shutdown()
+    asyncio.run(scenario())
+
+
+def test_feedback_about_verbosity_is_local_and_changes_next_free_reply(monkeypatch, tmp_path):
+    async def scenario():
+        sent = []
+        async def handler(request):
+            sent.append(json.loads(request.content))
+            return completion("Нормально.")
+        h = configured_harness(monkeypatch, tmp_path, handler)
+        await h.initialize()
+        try:
+            await start(h)
+            await h.text("Хера ты запиздел!")
+            assert not sent and h.sends()[-1]["text"] == "Ладно. Короче."
+            await h.text("Ну как дела?")
+            await drain(h)
+            assert len(sent) == 1
+            assert "одном-двух" in sent[0]["messages"][-1]["content"]
+        finally:
+            await h.shutdown()
+    asyncio.run(scenario())
+
+
+
+def test_failed_final_delivery_preserves_exit_button(monkeypatch, tmp_path):
+    async def scenario():
+        release = asyncio.Event()
+        async def handler(request):
+            await release.wait()
+            return completion("Ответ на вопрос")
+        h = configured_harness(monkeypatch, tmp_path, handler)
+        await h.initialize()
+        try:
+            await start(h)
+            await h.text("Привет")
+            await asyncio.sleep(1.7)
+            ai = h.app.bot_data["ai"]
+            session = next(iter(ai.sessions.values()))
+            waiting = session.control
+            assert waiting and "Анализирую" in waiting.text
+            h.request.failures["sendMessage"] = "Bad Request: delivery failed"
+            release.set()
+            await drain(h)
+            message = h.request.messages[(waiting.chat_id, waiting.message_id)]
+            assert "Не удалось доставить ответ" in message["text"]
+            raw = message["reply_markup"]["inline_keyboard"][0][0]["callback_data"]
+            assert raw.startswith("ai-end:")
+            assert not any(n == "deleteMessage" and p["message_id"] == waiting.message_id
+                           for n, p in h.request.calls)
+            await h.click("ai-end", raw=raw, message=message)
+            assert not ai.sessions
+            assert "завершён" in h.sends()[-1]["text"]
+        finally:
+            release.set()
+            await h.shutdown()
+    asyncio.run(scenario())
+
+
+
+def test_tactics_passes_selected_army_to_model_once(monkeypatch, tmp_path):
+    async def scenario():
+        sent = []
+        async def handler(request):
+            sent.append(json.loads(request.content))
+            return completion("Начни с зачистки флангов.")
+        h = configured_harness(monkeypatch, tmp_path, handler)
+        await h.initialize()
+        try:
+            await start(h)
+            await h.text("Армия TH16 метатели")
+            await drain(h)
+            assert not sent and "CopyArmy" in h.sends()[-1]["text"]
+            await h.text("Как ей атаковать?")
+            await drain(h)
+            assert len(sent) == 1
+            evidence = sent[0]["messages"][-1]["content"]
+            assert "10 × Метатель" in evidence and "gameReference" in evidence
+            assert "tools" not in sent[0]
+            assert h.sends()[-1]["text"] == "Начни с зачистки флангов."
         finally:
             await h.shutdown()
     asyncio.run(scenario())

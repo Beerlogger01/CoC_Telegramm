@@ -484,3 +484,35 @@ def test_command_menu_and_remaining_attacks_are_reachable(monkeypatch, tmp_path)
             await h.shutdown()
 
     asyncio.run(scenario())
+
+
+def test_group_staff_buttons_and_private_recommendations(monkeypatch, tmp_path):
+    async def scenario():
+        h = Harness(monkeypatch, tmp_path)
+        await h.initialize()
+        try:
+            h.chat = GROUP
+            await h.text("/menu")
+            assert "menu_staff" in h.actions
+            await h.click("menu_staff")
+            assert {"staff:kick", "staff:promotion", "staff:bonus", "menu_captain"} <= set(h.actions)
+            for action in ("staff:promotion", "staff:kick", "staff:bonus"):
+                before = len(h.sends(OWNER))
+                await h.click(action)
+                assert len(h.sends(OWNER)) == before + 1
+                assert "отправлены в личку" in h.screen["text"]
+                await h.click("menu_staff")
+            h.players[0]["role"] = "member"
+            await h.click("staff:kick")
+            assert "Недостаточно прав" in h.screen["text"]
+            await h.text("/menu")
+            assert "menu_staff" not in h.actions
+            await h.text("/profile")
+            assert "acct:view:0" in h.actions
+            await h.click("acct:view:0")
+            assert "acct:progress:0" in h.actions
+            assert not h.errors
+        finally:
+            await h.shutdown()
+
+    asyncio.run(scenario())

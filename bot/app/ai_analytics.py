@@ -20,6 +20,7 @@ class AnalyticsResult:
     reply: str | None = None
     choices: tuple = ()
     sensitive: bool = False
+    model_context: dict = field(default_factory=dict)
 
 
 def fields(row, *keys):
@@ -189,11 +190,41 @@ async def gather_ai_context(
             question = previous["pending"] + " " + selected
     from app.game_terms import definition, normalize
     text = normalize(question)
+    from app.game_knowledge import advice_context, army, card
     explanation = definition(text)
     if explanation:
         return AnalyticsResult(reply=explanation)
-    if any(w in text for w in ("шутку", "пошути", "анекдот", "какой армией", "как атаковать", "как работает механика")):
+    if any(w in text for w in ("шутку", "пошути", "анекдот")):
         return AnalyticsResult()
+    if text.startswith(("справка ", "что за ", "что такое ", "кто такой метатель")):
+        return AnalyticsResult(reply=card(text))
+    if reference_context := advice_context(text, previous):
+        return AnalyticsResult(model_context=reference_context,
+                               state=previous if previous.get("army") else {})
+    loadout = await army(text, previous, backend, bindings_store if private else None, group_id, user_id)
+    if loadout:
+        answer, state = loadout
+        return AnalyticsResult(reply=answer, state=state)
+    if any(w in text for w in ("как атаковать", "как работает механика")):
+        return AnalyticsResult(model_context={"format": "Дай общий совет. Не выдумывай конкретные игровые характеристики, составы и цифры, если нет проверенной справки."})
+    if text.startswith(("как работает ", "как играть через ", "зачем нужен ")):
+        reference = card(text)
+        if reference != "Такой объект в локальном справочнике не найден.":
+            return AnalyticsResult(reply=reference)
+    if previous.get("tags") and text.rstrip(" ?.!") in {"а по лвк", "а по кв", "почему он лучше"}:
+        text = "сравни " + " ".join(previous["tags"]).casefold() + " " + text
+    if previous.get("tags") and "за прошлый месяц" in text:
+        mode = previous.get("mode") or "war"
+        facts = await backend(f"/analytics/previous-month?mode={mode}")
+        lines = [f"Архив за {facts['month']} UTC (до 100 последних завершённых войн) · {'ЛВК' if mode == 'cwl' else 'КВ'}"]
+        for tag in previous["tags"]:
+            row = facts["players"].get(tag)
+            if row:
+                lines.append(f"{tag}: войн {row['wars']}, атаки {row['attacksUsed']}/{row['attacksPossible']}, "
+                             f"звёзд {row['stars']}.")
+            else:
+                lines.append(f"{tag}: подтверждённых участий в архиве нет.")
+        return AnalyticsResult(reply="\n".join(lines), state=previous)
     intent = topic(text)
     if "лвк" in text and ("прошл" in text or "текущ" in text) and "зв" in text:
         intent = "season"
@@ -213,12 +244,16 @@ async def gather_ai_context(
         sensitive=True,
     )
     if sensitive:
-        if not private or not await verified_leader(
+        if intent == "plan" and private and not any(
+            a.token_verified for a in await asyncio.to_thread(bindings_store.get_user_accounts, group_id, user_id)
+        ):
+            return AnalyticsResult(reply="Для просмотра состава в личке подтверди аккаунт через /bind.")
+        if intent != "plan" and (not private or not await verified_leader(
             user_id=user_id,
             group_id=group_id,
             backend=backend,
             bindings_store=bindings_store,
-        ):
+        )):
             return denied
         if intent == "plan" and "кв" in text and "лвк" not in text:
             regular = await backend("/next-war?mode=war")
@@ -268,21 +303,19 @@ async def gather_ai_context(
                     "source": "cwl/planner",
                     "season": plan.get("seasonId"),
                     "status": plan.get("status"),
-                    "round": fields(
+                    "round": {**fields(
                         row,
                         "number",
                         "state",
                         "enemyName",
                         "rotation",
-                        "blockedRequired",
                         "enemySource",
                         "confirmedSchedule",
                         "enemyTownHalls",
-                        "lineup",
                         "risk",
                         "expectedStars",
                         "expectedEnemyStars",
-                    ),
+                    ), "lineup": [fields(p, "name", "tag", "townHallLevel", "expectedStars") for p in row.get("lineup", [])]},
                 },
                 sensitive=True,
             )
@@ -524,6 +557,7 @@ async def gather_ai_context(
                     "wins",
                     "losses",
                     "standingsComplete",
+                    "ownScoreComplete",
                     "totalStars",
                 )
             )

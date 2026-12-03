@@ -21,6 +21,8 @@ LABELS = {
     "enemy": "🛡️ Предполагаемые 15 врага",
     "team": "👥 Рекомендуемый состав",
     "rotation": "🔄 Ротация",
+    "scout": "🔎 Разведка группы",
+    "targets": "🎯 Цели и доборы",
     "rewards": "🎖 Звёзды и награды сезона",
     "fullrewards": "🎖 Прогноз наград",
 }
@@ -44,7 +46,7 @@ STATES = {
 }
 READINESS = {"ready", "out", "heroes", "auto"}
 DIRECTIVES = {"required", "preferred", "out", "auto"}
-PROTECTED = {"team", "rotation", "fullrewards"}
+
 
 
 class DecisionStore:
@@ -97,7 +99,7 @@ def _name(value):
 
 def _keyboard(view, number, count, page, pages, leader, mutable=False):
     first = [[B(LABELS[k], callback_data=f"cwplan:{k}:{number}:0")]
-             for k in LABELS if k != view and (leader or k not in PROTECTED)]
+             for k in LABELS if k != view]
     arrows = []
     if page:
         arrows.append(B("◀", callback_data=f"cwplan:{view}:{number}:{page - 1}"))
@@ -121,7 +123,8 @@ def planner_screen(data, view="schedule", number=0, page=0, *, leader=False):
                    "Группа текущей ЛВК пока недоступна.")
         return f"🏆 <b>Планировщик ЛВК</b>\n\n{message}", back_buttons("menu_cwl")
     count = data["roundCount"]
-    number = number if 1 <= number <= count else data.get("nextRound") or count
+    live = next((r["number"] for r in data["rounds"] if r.get("state") == "inWar"), None)
+    number = number if 1 <= number <= count else (live if view == "targets" else None) or data.get("nextRound") or count
     row = data["rounds"][number - 1]
     lines = [f"<b>{LABELS[view]}</b>", ""]
     if view == "schedule":
@@ -137,16 +140,40 @@ def planner_screen(data, view="schedule", number=0, page=0, *, leader=False):
                 lines.append(f"Начало боя: {game_time(rival['startTime'])}")
         if data.get("currentPlace") is not None:
             text = f"Место по доступным результатам: {data['currentPlace']}"
-            if leader and data.get("projectedPlace") is not None:
+            if data.get("projectedPlace") is not None:
                 text += f" · сценарий: {data['projectedPlace']}"
             lines.append(text)
+        if data.get("pointsToSecond") is not None:
+            lines.append(f"Чтобы обойти текущую отметку второго места: {data['pointsToSecond']} очк. с учётом побед. Соперники ещё могут набрать очки.")
         if data.get("partial"):
             lines.append("Часть результатов группы пока недоступна.")
-        lines.append("Подбор и ротация доступны через /staff в личке.")
+        validation = data.get("validation") or {}
+        if validation.get("wars"):
+            lines.append(f"Проверка по известным составам: {validation['wars']} войн, средняя ошибка {validation['starsMAE']} ⭐ на сторону.")
+            if validation.get("baselineStarsMAE") is not None:
+                lines.append(f"База сравнения (30 ⭐ на сторону): ошибка {validation['baselineStarsMAE']} ⭐. Это не вероятность победы.")
         lines.append("")
         for item in data["rounds"]:
-            score = f" · {item['stars']}:{item['enemyStars']}" if item.get("stars") is not None else ""
+            score = (" · " + ":".join(str(item[k]) if item.get(k) is not None else "—"
+                                     for k in ("stars", "enemyStars"))) if item.get("state") in {"inWar", "warEnded"} else ""
             lines.append(f"{item['number']}. {_name(item.get('enemyName'))} · {STATES.get(item['state'], 'ожидание')}{score}")
+    elif view == "scout":
+        opponents = data.get("group") or []
+        page = page_index(page, len(opponents), 1)
+        if opponents:
+            rival = opponents[page]
+            lines += [_name(rival["name"]), SOURCES.get(rival["rosterSource"], "Состав неизвестен."),
+                      "Топ по модели: " + ", ".join(_name(p["name"]) for p in rival.get("threats", []))]
+            lines.append("TH предполагаемых 15: " + ", ".join(f"TH{th} × {n}" for th,n in rival.get("strongestAvailableTownHalls", {}).items()))
+            for battle in rival.get("results", []):
+                lines.append(f"Против {_name(battle['enemy'])}: {battle['stars'] if battle['stars'] is not None else '—'}–{battle['against'] if battle['against'] is not None else '—'} ⭐ · атак {battle['used'] if battle['used'] is not None else '—'} · замен {battle['changes'] if battle['changes'] is not None else '—'}")
+        return bounded_lines(lines), _keyboard(view, number, count, page, max(1,len(opponents)), leader)
+    elif view == "targets":
+        lines.append(f"Раунд {number}. Прибавка к лучшему результату по базе:")
+        for hit in row.get("targets", []):
+            lines.append(f"{_name(hit['attacker'])} → {_name(hit['target'])} · было {hit['best']} ⭐ · оценка +{hit['gain']}")
+        if not row.get("targets"):
+            lines.append("Пока нет подтверждённых целей или доступных атак.")
     elif view in {"rewards", "fullrewards"}:
         rewards = data.get("rewards") or []
         page = page_index(page, len(rewards), 10)
@@ -168,7 +195,8 @@ def planner_screen(data, view="schedule", number=0, page=0, *, leader=False):
         if not row.get("confirmedSchedule"):
             lines.append("Соперник в этом раунде пока не подтверждён.")
         if row.get("state") == "warEnded":
-            lines.append(f"Раунд завершён · {row.get('stars', '—')}:{row.get('enemyStars', '—')} ⭐")
+            score = ":".join(str(row[k]) if row.get(k) is not None else "—" for k in ("stars", "enemyStars"))
+            lines.append(f"Раунд завершён · {score} ⭐")
         elif view == "enemy":
             lines.append(SOURCES.get(row.get("enemySource"), "Сведения о составе пока недоступны."))
             halls = " · ".join(f"TH{th} × {count}" for th, count in row.get("enemyTownHalls", {}).items())
@@ -192,13 +220,13 @@ def planner_screen(data, view="schedule", number=0, page=0, *, leader=False):
                 lines.append(f"Сценарий по итогам сезона: {data['projectedPlace']}-е место")
             if not data.get("registrationKnown"):
                 lines.append("Полная заявка скрыта. Учтены только участники, которых подтвердил API.")
-            if row.get("blockedRequired"):
+            if leader and row.get("blockedRequired"):
                 lines.append("Недоступны закреплённые игроки: " + ", ".join(map(_name, row["blockedRequired"])))
             lines.append("")
             for i, p in enumerate(team, 1):
                 rating = f" · {p['expectedStars']} ⭐" if p["expectedStars"] is not None else ""
                 response = STATUS.get(p.get("readiness"), STATUS["unknown"])
-                lines.append(f"{i}. {_name(p['name'])} · TH{p.get('townHallLevel') or '?'}{rating} · {REASONS[p['reason']]} · {response}")
+                lines.append(f"{i}. {_name(p['name'])} · TH{p.get('townHallLevel') or '?'}{rating} · {REASONS[p['reason']]}" + (f" · {response}" if leader else ""))
         else:
             entries = [p for p in row.get("lineup") or [] if p["reason"] in {"rotation", "preferred", "required"}]
             lines += ["Ротация допустима при сохранении запаса по звёздам и прикрытии двух верхних целей."]
@@ -207,16 +235,19 @@ def planner_screen(data, view="schedule", number=0, page=0, *, leader=False):
                 lines += [f"{_name(p['name'])} · {REASONS[p['reason']]} · до 8 ⭐: {stars.get(p['tag'], '—')}" for p in entries]
             elif row.get("mutable"):
                 lines.append("На этот раунд выбран боевой состав.")
+            reserve = row.get("reserve") or []
+            if reserve:
+                lines.append("Резерв по боевой оценке: " + ", ".join(_name(p["name"]) for p in reserve[:10]))
             if row.get("suggestedOut") or row.get("suggestedIn"):
                 names = {p["tag"]: p["name"] for p in data.get("registration") or []}
                 for key, label in (("suggestedOut", "Освободить места"), ("suggestedIn", "Добавить")):
                     if row[key]:
                         lines.append(f"{label}: " + ", ".join(_name(names.get(t, t)) for t in row[key]))
             if row.get("mutable"):
-                lines.extend(("", f"Свой ответ в личке: /cwlready {number} #ТЕГ ready",
+                lines.extend(("", f"Своя готовность: /cwlready {number} #ТЕГ ready",
                               f"Для руководства: /cwlfix {number} #ТЕГ required|preferred|out|auto"))
     if view == "schedule" and row.get("mutable"):
-        lines += ["", f"Свой ответ в личке: /cwlready {number} #ТЕГ ready|out|heroes|auto"]
+        lines += ["", f"Своя готовность: /cwlready {number} #ТЕГ ready|out|heroes|auto"]
     return bounded_lines(lines), _keyboard(view, number, count, 0, 1, leader, row.get("mutable", False))
 
 
@@ -229,7 +260,7 @@ class CwlPlanner:
 
     @staticmethod
     def _owns(storage, group_id, actor, tag):
-        return storage.get_user_id_by_tag(group_id, tag) == actor
+        return any(a.token_verified and a.coc_player_tag == tag for a in storage.get_user_accounts(group_id, actor))
 
     def _options(self, storage, clan_tag, group_id):
         season = self.store.latest(clan_tag)
@@ -273,13 +304,10 @@ class CwlPlanner:
         if not await self._can_view(update, context):
             await self.send(update, "Планировщик доступен в группе клана и в личке после привязки аккаунта.")
             return
-        leader = await self._can_manage(update, context) if view in PROTECTED else False
-        if view in PROTECTED and not leader:
-            await self.send(update, "🛡️ Состав и ротация доступны руководству CoC в личке после проверки аккаунта.",
-                            reply_markup=back_buttons("menu_cwl"))
-            return
+        leader = await self._can_manage(update, context) if view in {"team", "rotation", "fullrewards"} else False
         try:
             data = await self.load(context)
+            context.user_data["planner_screen_season"] = data.get("seasonId")
             text, keyboard = planner_screen(data, view, number, page, leader=leader)
             await self.send(update, text, reply_markup=keyboard)
         except (httpx.HTTPError, sqlite3.Error):
@@ -298,7 +326,7 @@ class CwlPlanner:
         """Edit explicit leadership decisions with fresh authorization on every tap."""
         await acknowledge(update)
         if not await self._can_manage(update, context):
-            await self.send(update, "🛡️ Изменять состав может руководство CoC в личке.",
+            await self.send(update, "🛡️ Изменять состав может руководство CoC.",
                             reply_markup=back_buttons("menu_cwl"))
             return
         try:
@@ -306,6 +334,8 @@ class CwlPlanner:
             number, page = int(raw_number), int(raw_page)
             plan = await self.load(context)
             row = next((r for r in plan.get("rounds", []) if r["number"] == number), {})
+            if context.user_data.get("planner_screen_season") != plan.get("seasonId"):
+                raise ValueError("Сезон изменился. Открой /cwlplan заново.")
             if plan.get("status") != "ok" or not row.get("mutable"):
                 raise ValueError("Этот раунд сейчас закрыт для изменений.")
             players = plan.get("registration") or []
@@ -353,7 +383,7 @@ class CwlPlanner:
                             reply_markup=back_buttons("menu_cwl"))
 
     async def _can_manage(self, update, context):
-        if not update.effective_chat or update.effective_chat.type != "private" or not update.effective_user:
+        if not await self._can_view(update, context):
             return False
         storage = context.application.bot_data["storage"]
         try:
@@ -371,8 +401,8 @@ class CwlPlanner:
                            "Формат /cwlfix 2 #ТЕГ required|preferred|out|auto")
 
     async def ready(self, update, context):
-        if not update.effective_chat or update.effective_chat.type != "private" or not update.effective_user:
-            await self.send(update, "Ответ о готовности к раунду принимается в личке бота.")
+        if not await self._can_view(update, context):
+            await self.send(update, "Открой план в группе клана или в личке после привязки.")
             return
         await self._change(update, context, "readiness", READINESS,
                            "Формат /cwlready 2 #ТЕГ ready|out|heroes|auto")

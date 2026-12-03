@@ -110,7 +110,7 @@ def test_injected_tool_path_never_reaches_backend_and_casual_chat_is_lazy():
     ]
 
 
-def test_effective_plan_requires_fresh_role(monkeypatch):
+def test_effective_plan_shares_public_projection(monkeypatch):
     monkeypatch.setattr(settings, "coc_clan_tag", "#CLAN")
     backend = AsyncMock(return_value=ROSTER)
     loader = AsyncMock(
@@ -119,10 +119,10 @@ def test_effective_plan_requires_fresh_role(monkeypatch):
             "rounds": [{"number": 4, "lineup": [{"tag": "#AB"}]}],
         }
     )
-    assert ask("ротация на четвёртом раунде", backend, plan_loader=loader).reply
+    assert ask("ротация на четвёртом раунде", backend, tags=(), plan_loader=loader).reply
     loader.assert_not_awaited()
     result = ask(
-        "ротация на четвёртом раунде", backend, tags=("#BB",), plan_loader=loader
+        "ротация на четвёртом раунде", backend, tags=("#AB",), plan_loader=loader
     )
     assert result.data["round"]["number"] == 4 and result.sensitive
 

@@ -382,17 +382,22 @@ def cwl_player_progress(row: dict, partial=False) -> str:
     return " · ".join(lines)
 
 
+def cwl_score(value, *, partial=False):
+    return "—" if value is None else f"{'≥' if partial else ''}{value}"
+
+
 def format_cwl_message(data: dict) -> str:
     rounds = data.get("rounds") or []
     if data.get("state") == "unavailable":
         return "🏆 <b>Лига клановых войн</b>\nДанные текущей ЛВК пока недоступны."
     if data.get("state") == "notInWar" and not rounds:
         return "🏆 <b>Лига клановых войн</b>\nОжидаем следующую ЛВК."
+    incomplete = data.get("ownScoreComplete") is False or data.get("partial", False)
     lines = ["🏆 <b>Лига клановых войн · CWL</b>",
              f"Раундов в группе: {data.get('scheduledRounds', '?')}",
              f"Доступно наших войн: {data.get('observedRounds', 0)} / 7",
-             f"⭐ Всего наших звёзд: {data.get('totalStars', 0)} "
-             f"(атаки {data.get('attackStars', 0)} + за победы {data.get('winBonus', 0)})",
+             f"⭐ Всего наших звёзд: {cwl_score(data.get('totalStars'), partial=incomplete)} "
+             f"(атаки {cwl_score(data.get('attackStars'), partial=incomplete)} + за победы {cwl_score(data.get('winBonus'), partial=incomplete)})",
              f"Место сейчас по общим звёздам: {data.get('currentPlace') or 'нет данных'}" +
              (" (предварительно, неполные данные)" if not data.get('standingsComplete') else ""),
              f"✅ {data.get('wins', 0)} побед · 🤝 {data.get('draws', 0)} ничьих · ❌ {data.get('losses', 0)} поражений",
@@ -405,7 +410,9 @@ def format_cwl_message(data: dict) -> str:
     if table:
         lines.append("<b>Таблица по общим звёздам</b>")
         for row in table:
-            lines.append(f"{row['place']}. {html.escape(str(row['name'])[:40])} · ⭐ {row['stars']} · Σ {row.get('destruction', 0):.1f}%")
+            score = cwl_score(row.get("stars"), partial=row.get("scoreComplete") is False or bool(data.get("missingWars")))
+            damage = f"{row.get('destruction', 0):.1f}%" if row.get("destructionKnown") is not False else "—"
+            lines.append(f"{cwl_score(row.get('place'))}. {html.escape(str(row['name'])[:40])} · ⭐ {score} · Σ {damage}")
         lines.append("Звёзды атак + 10 за завершённую победу. При равенстве — суммарное разрушение; полный паритет даёт общее место.")
         if not data.get("standingsComplete"):
             lines.append(f"⚠️ Неполные данные результатов или разрушения. Не загружено войн: {data.get('missingWars', '?')}. Место предварительное.")
@@ -414,6 +421,6 @@ def format_cwl_message(data: dict) -> str:
                "pending": "⏳ Не завершена", "unknown": "Результат уточняется"}
     for index, war in enumerate(rounds[-10:], start=max(1, len(rounds) - 9)):
         lines.append(f"<b>{war.get('roundNumber', index)}. {html.escape(str(war.get('enemy') or '?'))}</b> · {results.get(war.get('result'), '⏳')}")
-        lines.append(f"⭐ {war.get('stars', 0)} : {war.get('enemyStars', 0)} · {game_time(war.get('startTime'))}")
+        lines.append(f"⭐ {cwl_score(war.get('stars'))} : {cwl_score(war.get('enemyStars'))} · {game_time(war.get('startTime'))}")
     lines.append("\nℹ️ Расчёт по наблюдаемым звёздам — не официальная таблица мест CWL. Незавершённые войны могут изменить место.")
     return bounded_lines(lines)

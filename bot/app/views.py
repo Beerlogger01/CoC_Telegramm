@@ -37,7 +37,7 @@ def home_keyboard(captain=False, *, ai=False):
         ],
     ]
     if captain:
-        rows.append([B("🛡️ Руководство", callback_data="menu_staff")])
+        rows.append([B("🛡️ Руководство · кики, повышения, бонусы", callback_data="menu_staff")])
     help_row = [B("❓ Помощь", callback_data="menu_help")]
     if ai:
         help_row.insert(0, B("🤖 AI", callback_data="menu_ai"))
@@ -110,7 +110,7 @@ def cwl_screen(data, round_number=0, *, view="table", page=0):
             lines.append("Пока нет сохранённых результатов прошлых сезонов.")
         def historical_row(row):
             name = row.get("season") or "Сезон не подтверждён"
-            return f"<b>{html.escape(str(name)[:50])}</b> · раундов {row['rounds']} · ⭐ {row['stars']}"
+            return f"<b>{html.escape(str(name)[:50])}</b> · раундов {row['rounds']} · ⭐ {'≥' if row.get('partial') else ''}{row['stars']}"
         text, pager = _cwl_page(lines, history, page, "history", historical_row)
     elif not round_number or data.get("state") in {"notInWar", "unavailable"}:
         # Summary contains the standings; round detail is available below.
@@ -135,7 +135,7 @@ def cwl_screen(data, round_number=0, *, view="table", page=0):
             }
             text += (
                 f"Соперник: <b>{html.escape(str(war.get('enemy') or '?'))}</b>\n"
-                f"⭐ {war.get('stars', 0)} : {war.get('enemyStars', 0)}\n"
+                f"⭐ {war.get('stars') if war.get('stars') is not None else '—'} : {war.get('enemyStars') if war.get('enemyStars') is not None else '—'}\n"
                 f"{result.get(war.get('result'), 'Результат уточняется')}\nНачало: {game_time(war.get('startTime'))}"
             )
         else:

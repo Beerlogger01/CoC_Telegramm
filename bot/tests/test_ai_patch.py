@@ -130,3 +130,10 @@ def test_impossible_quality_and_stars_are_unavailable():
         "cwlCurrent": {"seasonId": "season:test", "playedRounds": 1, "stars": 7}}]})
     assert "95%" not in text and "7 звёзд" not in text
     assert "Расчётное качество: нет данных." in text
+
+
+def test_mode_switch_keeps_both_compared_players():
+    state = ask("Сравни Alex и LEX по КВ", source()).state
+    result = ask("А по ЛВК?", source(), previous=state)
+    assert result.state["mode"] == "cwl"
+    assert set(result.state["tags"]) == set(state["tags"]) == {"#AB", "#BB"}

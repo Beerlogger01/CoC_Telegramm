@@ -252,6 +252,7 @@ def cancel_input_modes(context):
         "awaiting_player_token",
         "pending_tag",
         "pending_coc_tag",
+        "draft_screen",
         "poll_draft",
         "plan_title",
     ):

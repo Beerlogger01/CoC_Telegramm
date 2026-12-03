@@ -15,7 +15,7 @@ from app.navigation import (
     callback_data,
     page_index,
     bounded_lines,
-    cancel_input_modes,
+    cancel_input_modes, screen_key,
 )
 
 STATUS = {
@@ -283,7 +283,7 @@ class Operations:
         self.access, self.send, self.fetch = access, send, fetch
 
     async def home(self, update, context, personal=False):
-        if update.effective_chat.type != "private":
+        if update.effective_chat.type != "private" and update.effective_chat.id != self.group_id:
             await self.send(
                 update,
                 "Составы и ответы по своим аккаунтам доступны в личке бота: /lineup или /ready.",
@@ -472,7 +472,7 @@ class Operations:
             a.coc_player_tag
             for a in self.storage.get_user_accounts(
                 self.group_id or 0, update.effective_user.id
-            )
+            ) if a.token_verified
         }
         players = [(i, p) for i, p in enumerate(plan["roster"]) if p["tag"] in owned]
         page = page_index(page, len(players), 4)
@@ -512,7 +512,7 @@ class Operations:
         await acknowledge(update)
         parts = callback_data(update).split(":")
         action = parts[1]
-        if update.effective_chat.type != "private":
+        if update.effective_chat.type != "private" and update.effective_chat.id != self.group_id:
             await self.send(update, "Открой /lineup в личке бота.")
             return
         captain = await self.access(update, context)
@@ -544,6 +544,7 @@ class Operations:
             if mode not in {"war", "cwl"}:
                 return
             cancel_input_modes(context)
+            context.user_data["draft_screen"] = screen_key(update)
             context.user_data["plan_title"] = mode
             await self.send(
                 update,
@@ -574,7 +575,7 @@ class Operations:
                 a.coc_player_tag
                 for a in self.storage.get_user_accounts(
                     self.group_id or 0, update.effective_user.id
-                )
+                ) if a.token_verified
             }
             if tag not in owned:
                 await self.send(update, "Этот аккаунт больше не привязан к тебе.")

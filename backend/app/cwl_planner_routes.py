@@ -59,6 +59,10 @@ async def _load_inputs(client, cache, history, clan_tag):
     opponents = {tag: roster(clan.get("members")) for tag, clan in clans.items() if tag != clan_tag}
     public = {}
     profiles = {}
+    if history and getattr(history, "path", None):
+        from app.cwl_scout import access
+        snapshots = await asyncio.to_thread(access, history.path, clan_tag, group["seasonId"])
+        profiles.update({tag: data for tag, (_, data) in snapshots.items() if data})
     historical = await asyncio.to_thread(history.completed, 60) if history else []
     gate = asyncio.Semaphore(4)
     rate_limited = asyncio.Event()

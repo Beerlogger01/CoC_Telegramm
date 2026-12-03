@@ -245,3 +245,64 @@ def test_defense_uses_best_equal_th_hit_per_base_and_war():
     assert evidence[base.tag]["starsConceded"] == 1
     attacker = player(rivals[0], {}, {}, enemy=True)
     assert attack_value(attacker, base) < attack_value(attacker, unknown)
+
+
+def test_live_cleanup_improves_existing_best_without_double_counting():
+    from app.cwl_planner import side_estimate
+    own, rivals = members([18]*15, "P"), members([16]*15, "Q")
+    # Two attackers hit the same base. All other bases except one have triples.
+    hits = [{"defenderTag": p["tag"], "stars": 3} for p in rivals[:-2]]
+    hits.append({"defenderTag": rivals[-2]["tag"], "stars": 1})
+    team = [player(m, {}, {}) for m in own]
+    defenders = [player(m, {}, {}) for m in rivals]
+    # One base still untouched, one with a one-star. Leave two attackers available.
+    actual = clan([{**m, "attacks": [h]} for m,h in zip(own,hits[1:])])
+    targets = []
+    total, predictions = side_estimate(team, defenders[1:], actual, targets)
+    assert sum(t["best"] for t in targets) == 1
+    assert len(targets) == len(predictions) == 2
+    assert 41 < total < 42
+    assert len({t["targetTag"] for t in targets}) == 2
+
+
+def test_replay_deduplicates_and_requires_completed_wars_with_lineups():
+    from app.cwl_planner import replay, scouting
+    own, rivals = members([16]*15, "P"), members([16]*15, "Q")
+    first = war(own, rivals, phase="warEnded", endTime="20261201T230000.000Z")
+    first["clan"].update(stars=33, attacks=15)
+    first["opponent"].update(stars=32, attacks=14)
+    result = replay([first, first, war(own, rivals)])
+    assert result["wars"] == 1 and 0 <= result["starsMAE"] < 45
+    assert replay([{**first, "opponent": clan([])}])["starsMAE"] is None
+    assert scouting(ENEMY, [first])[0]["used"] == 14
+
+
+def test_projection_accounts_for_live_rival_war_and_incomplete_details():
+    from app.cwl_planner import project_place
+    a, b = "#QQQ", "#GGG"
+    rivals_a, rivals_b = members([16]*15, "Q"), members([16]*15, "G")
+    opponents = {tag: (tag, "registered", [player(m, {}, {}, enemy=True) for m in rows], 15)
+                 for tag, rows in ((a, rivals_a), (b, rivals_b))}
+    clans = {tag: {} for tag in (CLAN, a, b)}
+    own = {a: (30, 29), b: (30, 29)}
+    assert project_place(clans, [], CLAN, opponents, own) == 1
+    live = {"state": "inWar", "clan": {"tag": a, "stars": 45, "attacks": 15,
+            "members": [{**m, "attacks": [{"defenderTag": d["tag"], "stars": 3}]}
+                        for m, d in zip(rivals_a, rivals_b)]},
+            "opponent": {"tag": b, "stars": 0, "attacks": 15,
+            "members": [{**m, "attacks": [{"defenderTag": d["tag"], "stars": 0}]}
+                        for m, d in zip(rivals_b, rivals_a)]}}
+    assert project_place(clans, [live], CLAN, opponents, own) == 2
+    live["clan"]["attacks"] = 14
+    assert project_place(clans, [live], CLAN, opponents, own) is None
+
+
+def test_replay_reports_baseline_and_skipped_wars():
+    from app.cwl_planner import replay
+    own, rivals = members([16]*15, "P"), members([16]*15, "Q")
+    first = war(own, rivals, phase="warEnded", endTime="20261201T230000.000Z")
+    first["clan"]["stars"], first["opponent"]["stars"] = 35, 25
+    second = war(own, [], phase="warEnded", number=2, endTime="20261202T230000.000Z", _warTag="#GGG")
+    data = replay([first, second], clan_tag=CLAN)
+    assert data["wars"] == data["skippedWars"] == 1
+    assert data["baselineStarsMAE"] == 5 and data["baselineMarginMAE"] == 10
