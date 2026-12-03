@@ -149,7 +149,9 @@ def planner_screen(data, view="schedule", number=0, page=0, *, leader=False):
             lines.append("Часть результатов группы пока недоступна.")
         validation = data.get("validation") or {}
         if validation.get("wars"):
-            lines.append(f"Проверка по составам завершённых боёв: {validation['wars']} войн, средняя ошибка {validation['starsMAE']} ⭐ на сторону.")
+            lines.append(f"Проверка по известным составам: {validation['wars']} войн, средняя ошибка {validation['starsMAE']} ⭐ на сторону.")
+            if validation.get("baselineStarsMAE") is not None:
+                lines.append(f"База сравнения (30 ⭐ на сторону): ошибка {validation['baselineStarsMAE']} ⭐. Это не вероятность победы.")
         lines.append("")
         for item in data["rounds"]:
             score = (" · " + ":".join(str(item[k]) if item.get(k) is not None else "—"
