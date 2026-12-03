@@ -599,3 +599,29 @@ def test_failed_final_delivery_preserves_exit_button(monkeypatch, tmp_path):
             release.set()
             await h.shutdown()
     asyncio.run(scenario())
+
+
+
+def test_tactics_passes_selected_army_to_model_once(monkeypatch, tmp_path):
+    async def scenario():
+        sent = []
+        async def handler(request):
+            sent.append(json.loads(request.content))
+            return completion("Начни с зачистки флангов.")
+        h = configured_harness(monkeypatch, tmp_path, handler)
+        await h.initialize()
+        try:
+            await start(h)
+            await h.text("Армия TH16 метатели")
+            await drain(h)
+            assert not sent and "CopyArmy" in h.sends()[-1]["text"]
+            await h.text("Как ей атаковать?")
+            await drain(h)
+            assert len(sent) == 1
+            evidence = sent[0]["messages"][-1]["content"]
+            assert "10 × Метатель" in evidence and "gameReference" in evidence
+            assert "tools" not in sent[0]
+            assert h.sends()[-1]["text"] == "Начни с зачистки флангов."
+        finally:
+            await h.shutdown()
+    asyncio.run(scenario())

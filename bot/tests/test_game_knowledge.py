@@ -85,3 +85,22 @@ def test_army_context_does_not_capture_player_or_war_questions():
 def test_guide_recognizes_russian_inflections():
     assert "Thrower" in card("справка о метателях")
     assert "Bowler" in card("что за вышибалы")
+
+
+
+def test_tactical_advice_uses_previous_recipe_and_catalog():
+    from app.game_knowledge import advice_context
+
+    async def run():
+        backend = AsyncMock(side_effect=AssertionError("no profile or network needed"))
+        first, state = await army("армия th16 метатели", {}, backend, None, 1, 2)
+        second, state = await army("другую армию", state, backend, None, 1, 2)
+        assert first != second
+        context = advice_context("как ей атаковать?", state)
+        assert "12 × Метатель" in context["gameReference"]
+        assert "10 × Метатель" not in context["gameReference"]
+        assert "CopyArmy" not in context["gameReference"]
+        assert "Thrower" in advice_context("почему метатели сильные?", {})["gameReference"]
+        assert not advice_context("статистика второго аккаунта", state)
+        backend.assert_not_awaited()
+    asyncio.run(run())

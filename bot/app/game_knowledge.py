@@ -46,7 +46,14 @@ def find_item(text):
         if any(re.search(r"(?<!\w)" + re.escape(row[k].casefold()) + r"(?!\w)", text) for k in ("name", "ru")):
             return row
     family = next((name for stem, name in FAMILIES.items() if stem in text), None)
-    return ITEMS.get(family)
+    if family:
+        return ITEMS.get(family)
+    for stem, hero in (("королев", "Archer Queen"), ("хранител", "Grand Warden"),
+                       ("варваров", "Barbarian King"), ("чемпион", "Royal Champion"),
+                       ("принц миньон", "Minion Prince")):
+        if stem in text:
+            return ITEMS.get(hero)
+    return None
 
 
 def card(text):
@@ -85,6 +92,29 @@ def army_text(recipe):
         parts.append(", ".join(f"{count} × {ITEMS[n]['ru']}" for n, count in units.items()) + f" ({used} мест)")
         fragments.append(group + "-".join(f"{count}x{ITEMS[n]['id'] - offset}" for n, count in units.items()))
     return "\n".join(parts + [tactics, "https://link.clashofclans.com/en?action=CopyArmy&army=" + "".join(fragments)])
+
+
+def advice_context(text, previous):
+    """Provide compact, catalog-backed evidence for tactical language generation."""
+    text = text.casefold().strip().rstrip("?.!…").strip()
+    selected = previous.get("army", {}).get("recipe")
+    if (type(selected) is int and 0 <= selected < len(RECIPES)
+            and re.fullmatch(r"(?:а\s+)?(?:как\s+(?:(?:ей|ею|ими|этой армией)\s+(?:атаковать|играть)"
+                             r"|(?:атаковать|играть)\s+(?:ей|ею|ими|этой армией))"
+                             r"|как\s+(?:работает|использовать)\s+(?:эта|эту)\s+арми\w*"
+                             r"|(?:объясни|расскажи)\s+тактику(?:\s+атаки)?)", text)):
+        # No model-selected URLs or numbers: use the exact previous recipe.
+        reference = army_text(RECIPES[selected]).rsplit("\n", 1)[0]
+        return {"gameReference": reference,
+                "format": "Объясни тактику именно этого состава. Не изменяй количество или виды войск и заклинаний."}
+    family_question = any(text.startswith("почему " + stem) for stem in FAMILIES)
+    if not (family_question or text.startswith(("как атаковать", "как играть", "как использовать",
+                                                "как повысить уровень", "как прокачать"))):
+        return {}
+    if find_item(text):
+        return {"gameReference": card(text),
+                "format": "Опирайся на справку. Не выдумывай уровни, характеристики и составы; если сведений мало, скажи об этом."}
+    return {}
 
 
 async def army(text, previous, backend, bindings, group, user):
@@ -142,6 +172,7 @@ async def army(text, previous, backend, bindings, group, user):
         return f"Для TH{th} и этих войск у меня нет проверенного состава.", {"army": state}
     index = (old.get("index", -1) + 1) % len(choices) if follow and alternative else 0
     state["index"] = index
+    state["recipe"] = RECIPES.index(choices[index])
     note = "Для этой заявки есть один вариант. " if follow and len(choices) == 1 else ""
     if th > CATALOG["maxTH"]:
         note += f"Справочник до TH{CATALOG['maxTH']}. Использую состав предыдущей ратуши. "

@@ -339,6 +339,7 @@ class AIChat:
 
         notice = asyncio.create_task(progress())
         pause = False
+        model_context = {}
         try:
             async with asyncio.timeout(self.settings.ai_timeout_seconds + 20):
                 if update.callback_query:
@@ -375,8 +376,10 @@ class AIChat:
                             pause = bool(exc.args and exc.args[0] in {"offline", "timeout", "model", "auth", "server"})
                 elif not answer:
                     phase = "model"
-                    style = {"style": "Ответь в одном-двух предложениях."} if session.brief else {}
-                    answer = await self.lemonade.complete(question, session.history, style)
+                    model_context = dict(result.model_context)
+                    if session.brief:
+                        model_context["style"] = "Ответь в одном-двух предложениях."
+                    answer = await self.lemonade.complete(question, session.history, model_context)
                     answer = re.sub(r"\*\*(.+?)\*\*", r"\1", answer, flags=re.S)
                     session.history.append((question, answer))
         except LemonadeUnavailable as exc:
@@ -387,6 +390,8 @@ class AIChat:
                         "timeout":"Истекло время генерации.", "invalid":"Некорректный ответ модели."}
             pause = reason in {"offline", "timeout", "model", "auth", "server"}
             answer = "AI недоступен. " + messages.get(reason, messages["invalid"])
+            if reference := model_context.get("gameReference"):
+                answer += "\n\nПроверенная справка:\n" + reference
             logger.warning("AI request failed: %s", reason)
         except (httpx.HTTPError, TimeoutError, RuntimeError):
             answer = "Статистика CoC временно недоступна." if phase == "backend" else "Истекло время генерации."

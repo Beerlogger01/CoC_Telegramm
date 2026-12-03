@@ -20,6 +20,7 @@ class AnalyticsResult:
     reply: str | None = None
     choices: tuple = ()
     sensitive: bool = False
+    model_context: dict = field(default_factory=dict)
 
 
 def fields(row, *keys):
@@ -189,22 +190,27 @@ async def gather_ai_context(
             question = previous["pending"] + " " + selected
     from app.game_terms import definition, normalize
     text = normalize(question)
-    from app.game_knowledge import army, card
+    from app.game_knowledge import advice_context, army, card
+    explanation = definition(text)
+    if explanation:
+        return AnalyticsResult(reply=explanation)
+    if any(w in text for w in ("шутку", "пошути", "анекдот")):
+        return AnalyticsResult()
+    if text.startswith(("справка ", "что за ", "что такое ", "кто такой метатель")):
+        return AnalyticsResult(reply=card(text))
+    if reference_context := advice_context(text, previous):
+        return AnalyticsResult(model_context=reference_context,
+                               state=previous if previous.get("army") else {})
     loadout = await army(text, previous, backend, bindings_store if private else None, group_id, user_id)
     if loadout:
         answer, state = loadout
         return AnalyticsResult(reply=answer, state=state)
-    explanation = definition(text)
-    if explanation:
-        return AnalyticsResult(reply=explanation)
-    if any(w in text for w in ("шутку", "пошути", "анекдот", "как атаковать", "как работает механика")):
-        return AnalyticsResult()
+    if any(w in text for w in ("как атаковать", "как работает механика")):
+        return AnalyticsResult(model_context={"format": "Дай общий совет. Не выдумывай конкретные игровые характеристики, составы и цифры, если нет проверенной справки."})
     if text.startswith(("как работает ", "как играть через ", "зачем нужен ")):
         reference = card(text)
         if reference != "Такой объект в локальном справочнике не найден.":
             return AnalyticsResult(reply=reference)
-    if text.startswith(("справка ", "что за ", "что такое ", "кто такой метатель")):
-        return AnalyticsResult(reply=card(text))
     if previous.get("tags") and text.rstrip(" ?.!") in {"а по лвк", "а по кв", "почему он лучше"}:
         text = "сравни " + " ".join(previous["tags"]).casefold() + " " + text
     if previous.get("tags") and "за прошлый месяц" in text:
