@@ -43,6 +43,7 @@ class ChatSession:
     task: asyncio.Task | None = None
     brief: bool = False
     control: Message | None = None
+    waiting: Message | None = None
     picker: Picker | None = None
     button_id: str = field(default_factory=lambda: secrets.token_hex(8))
 
@@ -114,12 +115,18 @@ class AIChat:
     async def end_button(self, update):
         key = screen_key(update)
         session = self._active(key)
-        await acknowledge(update)
         if (session and session.control and update.callback_query.message
                 and update.callback_query.message.message_id == session.control.message_id
                 and update.callback_query.data == "ai-end:" + session.button_id):
+            await acknowledge(update)
             self._stop(key)
             await self._reply(update, "AI-чат завершён.")
+        else:
+            with suppress(TelegramError):
+                await update.callback_query.answer(
+                    "Эта кнопка устарела или относится к другому чату. Открой /ai.",
+                    show_alert=True,
+                )
 
     @staticmethod
     async def _remove_button(message):
@@ -132,7 +139,7 @@ class AIChat:
         with suppress(TelegramError):
             await message.edit_reply_markup(reply_markup=None)
 
-    async def _reply(self, update, text):
+    async def _reply(self, update, text, *, transient=False):
         session = self._active(screen_key(update))
         markup = InlineKeyboardMarkup([[InlineKeyboardButton("Завершить чат", callback_data="ai-end:" + session.button_id)]]) if session else None
         result = await update.effective_message.reply_text(
@@ -140,12 +147,17 @@ class AIChat:
         )
         self.answers.append((result.chat.id, result.message_id))
         if session:
+            if transient:
+                # Record delivery before any further await (e.g. retiring an old keyboard).
+                session.waiting = result
             if self.sessions.get(screen_key(update)) is session:
                 old, session.control = session.control, result
                 if old and old.message_id != result.message_id:
                     await self._remove_button(old)
             else:
-                await self._remove_button(result)
+                # The session was closed while Telegram was delivering this message.
+                with suppress(TelegramError):
+                    await result.delete()
         return result
 
     async def _panel(self, update, *, active=False, stopped=False, busy=False):
@@ -314,12 +326,16 @@ class AIChat:
     async def _respond(self, update, context, key, session, question):
         picker = None
         phase = "backend"
-        waiting = None
+        progress_started = False
+        session.waiting = None
+
         async def progress():
-            nonlocal waiting
+            nonlocal progress_started
             await asyncio.sleep(1.5)
             if self.sessions.get(key) is session:
-                waiting = await self._reply(update, "Получаю статистику…" if phase == "backend" else "Анализирую…")
+                progress_started = True
+                await self._reply(update, "Получаю статистику…" if phase == "backend" else "Анализирую…",
+                                  transient=True)
 
         notice = asyncio.create_task(progress())
         pause = False
@@ -380,17 +396,21 @@ class AIChat:
             logger.warning("AI chat request failed (%s)", type(exc).__name__)
             answer = UNAVAILABLE
         finally:
-            notice.cancel()
+            # Once the progress send started, let it settle rather than losing its
+            # message ID when the model finishes during Telegram delivery.
+            if not progress_started:
+                notice.cancel()
             with suppress(asyncio.CancelledError, TelegramError):
                 await notice
-            if waiting and self.sessions.get(key) is not session:
+            if session.waiting and self.sessions.get(key) is not session:
                 with suppress(TelegramError):
-                    await waiting.delete()
-                waiting = None
+                    await session.waiting.delete()
+                session.waiting = None
 
         # A stop action removes the exact session and cancels its request.
         if self.sessions.get(key) is not session or not self.allows(update):
             return
+        delivered = False
         try:
             if pause:
                 self.sessions.pop(key, None)
@@ -400,9 +420,22 @@ class AIChat:
                 await self._show_picker(update, picker)
             else:
                 await self._reply(update, answer)
+            delivered = True
         except TelegramError as exc:
             logger.warning("Could not deliver AI reply (%s)", type(exc).__name__)
         finally:
+            waiting, session.waiting = session.waiting, None
             if waiting:
-                with suppress(TelegramError):
-                    await waiting.delete()
+                if delivered or self.sessions.get(key) is not session:
+                    with suppress(TelegramError):
+                        await waiting.delete()
+                elif session.control and session.control.message_id == waiting.message_id:
+                    # Keep the only usable exit button when final delivery fails.
+                    with suppress(TelegramError):
+                        await waiting.edit_text(
+                            "Не удалось доставить ответ. Повтори вопрос или заверши чат.",
+                            reply_markup=waiting.reply_markup,
+                        )
+                else:
+                    with suppress(TelegramError):
+                        await waiting.delete()

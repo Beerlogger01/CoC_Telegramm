@@ -40,10 +40,18 @@ TACTICS = {
     "Balloon": "Шары выбирают защитные сооружения. При планировании следующей цели учитывай расположение соседней обороны.",
 }
 
-def card(text):
+def find_item(text):
+    text = text.casefold()
     for row in sorted(CATALOG["items"], key=lambda item: -len(item["ru"])):
-        if not any(re.search(r"(?<!\w)" + re.escape(row[k].casefold()) + r"(?!\w)", text) for k in ("name", "ru")):
-            continue
+        if any(re.search(r"(?<!\w)" + re.escape(row[k].casefold()) + r"(?!\w)", text) for k in ("name", "ru")):
+            return row
+    family = next((name for stem, name in FAMILIES.items() if stem in text), None)
+    return ITEMS.get(family)
+
+
+def card(text):
+    row = find_item(text)
+    if row:
         lines = [f"{row['ru']} · {row['name']}"]
         if "space" in row:
             lines.append(f"Мест: {row['space']}.")
@@ -80,16 +88,30 @@ def army_text(recipe):
 
 
 async def army(text, previous, backend, bindings, group, user):
+    text = text.casefold().strip().rstrip("?.!…").strip()
     old = previous.get("army", {})
-    follow = bool(old and any(s in text for s in ("друг", "втор", "аккаунт", "тх", "th", "основн")))
-    composition = any(word in text for word in ("состав", "войска", "пачку", "чем атаковать", "чем зайти"))
-    wants_loadout = composition and any(word in text for word in
-        ("метател", "вышибал", "подбери", "посоветуй", "на атаку", "th", "тх"))
-    if not (follow or wants_loadout or re.search(r"\b(?:арми\w*|микс\w*|сетап\w*|состав для атаки)\b", text)):
+    family_in_text = next((name for stem, name in FAMILIES.items() if stem in text), None)
+    explicit = re.search(r"(?:тх|th|ратуш\w*)\s*(\d{1,2})(?!\d)", text)
+    alternative = bool(re.fullmatch(
+        r"(?:а\s+)?(?:арми\w*\s+)?(?:(?:скинь|дай|покажи|подбери)\s+)?"
+        r"(?:друг(?:ую|ой|ая)\s*(?:арми\w*|вариант|состав)?|ещ[её]\s+(?:одну|вариант)|следующ(?:ую|ий)\s*(?:арми\w*|вариант)?)", text))
+    account_follow = bool(re.fullmatch(
+        r"(?:а\s+)?(?:теперь\s+)?(?:для\s+)?(?:моего\s+)?"
+        r"(?:второго|основного)(?:\s+моего)?\s+аккаунта", text))
+    th_follow = bool(re.fullmatch(
+        r"(?:а\s+)?(?:теперь\s+)?(?:для\s+|на\s+|у меня\s+)?(?:тх|th|ратуш\w*)\s*\d{1,2}", text))
+    family_follow = bool(family_in_text and re.fullmatch(
+        r"(?:а\s+)?(?:теперь\s+)?(?:с|через)\s+[\w-]+(?:\s+[\w-]+)?", text))
+    follow = bool(old and (alternative or account_follow or th_follow or family_follow))
+    direct = bool(re.search(r"\b(?:арми\w*|микс\w*|сетап\w*|состав для атаки)\b", text))
+    composition = any(word in text for word in ("состав", "войска", "пачку"))
+    wants_loadout = bool(re.search(r"\b(?:чем атаковать|чем зайти|подбери войска)\b", text)
+                         or (composition and family_in_text))
+    # A previous army must not capture an unrelated player, ranking or war question.
+    if not (follow or direct or wants_loadout):
         return None
-    explicit = re.search(r"(?:тх|th|ратуш\w*)\s*(\d{1,2})", text)
     account = 1 if "втор" in text else old.get("account", 0) if follow and "основн" not in text else 0
-    family = next((name for stem, name in FAMILIES.items() if stem in text), old.get("family") if follow else None)
+    family = family_in_text or (old.get("family") if follow else None)
     state = {"family": family, "account": account}
     if not family and re.search(r"\b(?:с|из|через|на)\s+(?!тх|th|ратуш|войн|кв|лвк|атак)[а-яa-z]", text):
         return "Такого проверенного варианта пока нет. Есть составы с метателями, вышибалами и драконами.", {"army": state}
@@ -118,7 +140,7 @@ async def army(text, previous, backend, bindings, group, user):
                and (availability is None or set(r[3]) | set(r[4]) <= availability)]
     if not choices:
         return f"Для TH{th} и этих войск у меня нет проверенного состава.", {"army": state}
-    index = (old.get("index", -1) + 1) % len(choices) if follow else 0
+    index = (old.get("index", -1) + 1) % len(choices) if follow and alternative else 0
     state["index"] = index
     note = "Для этой заявки есть один вариант. " if follow and len(choices) == 1 else ""
     if th > CATALOG["maxTH"]:

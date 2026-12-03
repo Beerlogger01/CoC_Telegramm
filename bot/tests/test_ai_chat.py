@@ -564,3 +564,38 @@ def test_feedback_about_verbosity_is_local_and_changes_next_free_reply(monkeypat
         finally:
             await h.shutdown()
     asyncio.run(scenario())
+
+
+
+def test_failed_final_delivery_preserves_exit_button(monkeypatch, tmp_path):
+    async def scenario():
+        release = asyncio.Event()
+        async def handler(request):
+            await release.wait()
+            return completion("Ответ на вопрос")
+        h = configured_harness(monkeypatch, tmp_path, handler)
+        await h.initialize()
+        try:
+            await start(h)
+            await h.text("Привет")
+            await asyncio.sleep(1.7)
+            ai = h.app.bot_data["ai"]
+            session = next(iter(ai.sessions.values()))
+            waiting = session.control
+            assert waiting and "Анализирую" in waiting.text
+            h.request.failures["sendMessage"] = "Bad Request: delivery failed"
+            release.set()
+            await drain(h)
+            message = h.request.messages[(waiting.chat_id, waiting.message_id)]
+            assert "Не удалось доставить ответ" in message["text"]
+            raw = message["reply_markup"]["inline_keyboard"][0][0]["callback_data"]
+            assert raw.startswith("ai-end:")
+            assert not any(n == "deleteMessage" and p["message_id"] == waiting.message_id
+                           for n, p in h.request.calls)
+            await h.click("ai-end", raw=raw, message=message)
+            assert not ai.sessions
+            assert "завершён" in h.sends()[-1]["text"]
+        finally:
+            release.set()
+            await h.shutdown()
+    asyncio.run(scenario())

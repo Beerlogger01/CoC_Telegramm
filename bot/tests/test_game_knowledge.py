@@ -66,3 +66,22 @@ def test_explicit_th_survives_alternative_with_a_linked_account():
         assert "Метатель" in first and "Метатель" in second and first != second
         backend.assert_not_awaited()
     asyncio.run(run())
+
+
+
+def test_army_context_does_not_capture_player_or_war_questions():
+    async def run():
+        backend = AsyncMock(side_effect=AssertionError("routing must not load a player"))
+        _, state = await army("армия th16 метатели", {}, backend, None, 1, 2)
+        for question in ("статистика второго аккаунта", "состав на кв тх19",
+                         "сравни аккаунты тх18 и тх19", "какой рейтинг тх19"):
+            assert await army(question, state, backend, None, 1, 2) is None
+        text, next_state = await army("а с вышибалами?", state, backend, None, 1, 2)
+        assert "Вышибала" in text and next_state["army"]["th"] == 16
+        backend.assert_not_awaited()
+    asyncio.run(run())
+
+
+def test_guide_recognizes_russian_inflections():
+    assert "Thrower" in card("справка о метателях")
+    assert "Bowler" in card("что за вышибалы")
