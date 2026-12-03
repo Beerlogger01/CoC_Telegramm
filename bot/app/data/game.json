@@ -1,0 +1,3506 @@
+{
+ "revision": "ec07b5ab8164521ae5dc60a5186cbbbf9e2dbced",
+ "maxTH": 18,
+ "items": [
+  {
+   "name": "Army Camp",
+   "ru": "Военный лагерь",
+   "kind": "buildings",
+   "id": 1000000,
+   "levels": 13,
+   "hitpoints": [
+    100,
+    900
+   ]
+  },
+  {
+   "name": "Town Hall",
+   "ru": "Ратуша",
+   "kind": "buildings",
+   "id": 1000001,
+   "levels": 18,
+   "hitpoints": [
+    400,
+    10800
+   ]
+  },
+  {
+   "name": "Elixir Collector",
+   "ru": "Сборщик эликсира",
+   "kind": "buildings",
+   "id": 1000002,
+   "levels": 17,
+   "hitpoints": [
+    75,
+    1400
+   ]
+  },
+  {
+   "name": "Elixir Storage",
+   "ru": "Хранилище эликсира",
+   "kind": "buildings",
+   "id": 1000003,
+   "levels": 19,
+   "hitpoints": [
+    150,
+    4300
+   ]
+  },
+  {
+   "name": "Gold Mine",
+   "ru": "Золотая шахта",
+   "kind": "buildings",
+   "id": 1000004,
+   "levels": 17,
+   "hitpoints": [
+    75,
+    1400
+   ]
+  },
+  {
+   "name": "Gold Storage",
+   "ru": "Хранилище золота",
+   "kind": "buildings",
+   "id": 1000005,
+   "levels": 19,
+   "hitpoints": [
+    150,
+    4300
+   ]
+  },
+  {
+   "name": "Barracks",
+   "ru": "Казармы",
+   "kind": "buildings",
+   "id": 1000006,
+   "levels": 19,
+   "hitpoints": [
+    100,
+    1520
+   ]
+  },
+  {
+   "name": "Laboratory",
+   "ru": "Лаборатория",
+   "kind": "buildings",
+   "id": 1000007,
+   "levels": 16,
+   "hitpoints": [
+    500,
+    1500
+   ]
+  },
+  {
+   "name": "Cannon",
+   "ru": "Пушка",
+   "kind": "buildings",
+   "id": 1000008,
+   "levels": 21,
+   "dps": [
+    7,
+    160
+   ],
+   "hitpoints": [
+    300,
+    2250
+   ]
+  },
+  {
+   "name": "Archer Tower",
+   "ru": "Башня лучниц",
+   "kind": "buildings",
+   "id": 1000009,
+   "levels": 21,
+   "dps": [
+    11,
+    145
+   ],
+   "hitpoints": [
+    380,
+    1800
+   ]
+  },
+  {
+   "name": "Wall",
+   "ru": "Стена",
+   "kind": "buildings",
+   "id": 1000010,
+   "levels": 19,
+   "hitpoints": [
+    100,
+    14000
+   ]
+  },
+  {
+   "name": "Wizard Tower",
+   "ru": "Башня колдуна",
+   "kind": "buildings",
+   "id": 1000011,
+   "levels": 17,
+   "dps": [
+    11,
+    110
+   ],
+   "hitpoints": [
+    620,
+    3300
+   ]
+  },
+  {
+   "name": "Air Defense",
+   "ru": "Воздушная оборона",
+   "kind": "buildings",
+   "id": 1000012,
+   "levels": 16,
+   "dps": [
+    80,
+    700
+   ],
+   "hitpoints": [
+    800,
+    2000
+   ]
+  },
+  {
+   "name": "Mortar",
+   "ru": "Мортира",
+   "kind": "buildings",
+   "id": 1000013,
+   "levels": 17,
+   "dps": [
+    4,
+    66
+   ],
+   "hitpoints": [
+    400,
+    2450
+   ]
+  },
+  {
+   "name": "Clan Castle",
+   "ru": "Крепость клана",
+   "kind": "buildings",
+   "id": 1000014,
+   "levels": 14,
+   "hitpoints": [
+    600,
+    6000
+   ]
+  },
+  {
+   "name": "Builder's Hut",
+   "ru": "Хижина строителя",
+   "kind": "buildings",
+   "id": 1000015,
+   "levels": 7,
+   "dps": [
+    0,
+    165
+   ],
+   "hitpoints": [
+    250,
+    2000
+   ]
+  },
+  {
+   "name": "Hidden Tesla",
+   "ru": "Потайная тесла",
+   "kind": "buildings",
+   "id": 1000019,
+   "levels": 16,
+   "dps": [
+    34,
+    180
+   ],
+   "hitpoints": [
+    600,
+    1650
+   ]
+  },
+  {
+   "name": "Spell Factory",
+   "ru": "Фабрика заклинаний",
+   "kind": "buildings",
+   "id": 1000020,
+   "levels": 9,
+   "hitpoints": [
+    425,
+    1150
+   ]
+  },
+  {
+   "name": "X-Bow",
+   "ru": "Арбалет",
+   "kind": "buildings",
+   "id": 1000021,
+   "levels": 12,
+   "dps": [
+    60,
+    235
+   ],
+   "hitpoints": [
+    1500,
+    4800
+   ]
+  },
+  {
+   "name": "Dark Elixir Drill",
+   "ru": "Скважина черного эликсира",
+   "kind": "buildings",
+   "id": 1000023,
+   "levels": 11,
+   "hitpoints": [
+    800,
+    1600
+   ]
+  },
+  {
+   "name": "Dark Elixir Storage",
+   "ru": "Хранилище черного эликсира",
+   "kind": "buildings",
+   "id": 1000024,
+   "levels": 13,
+   "hitpoints": [
+    2000,
+    4800
+   ]
+  },
+  {
+   "name": "Dark Barracks",
+   "ru": "Темная казарма",
+   "kind": "buildings",
+   "id": 1000026,
+   "levels": 12,
+   "hitpoints": [
+    500,
+    1050
+   ]
+  },
+  {
+   "name": "Inferno Tower",
+   "ru": "Адская башня",
+   "kind": "buildings",
+   "id": 1000027,
+   "levels": 11,
+   "dps": [
+    30,
+    140
+   ],
+   "hitpoints": [
+    1500,
+    4800
+   ]
+  },
+  {
+   "name": "Air Sweeper",
+   "ru": "Чистильщик",
+   "kind": "buildings",
+   "id": 1000028,
+   "levels": 7,
+   "hitpoints": [
+    750,
+    1050
+   ]
+  },
+  {
+   "name": "Dark Spell Factory",
+   "ru": "Фабрика темных заклинаний",
+   "kind": "buildings",
+   "id": 1000029,
+   "levels": 7,
+   "hitpoints": [
+    600,
+    1010
+   ]
+  },
+  {
+   "name": "Eagle Artillery",
+   "ru": "Орлиная артиллерия",
+   "kind": "buildings",
+   "id": 1000031,
+   "levels": 7,
+   "dps": [
+    20,
+    50
+   ],
+   "hitpoints": [
+    4000,
+    6200
+   ]
+  },
+  {
+   "name": "Bomb Tower",
+   "ru": "Башня-бомбежка",
+   "kind": "buildings",
+   "id": 1000032,
+   "levels": 13,
+   "dps": [
+    24,
+    122
+   ],
+   "hitpoints": [
+    650,
+    3050
+   ]
+  },
+  {
+   "name": "Workshop",
+   "ru": "Мастерская",
+   "kind": "buildings",
+   "id": 1000059,
+   "levels": 8,
+   "hitpoints": [
+    1000,
+    1700
+   ]
+  },
+  {
+   "name": "B.O.B's Hut",
+   "ru": "Хижина Б.О.Б.О.",
+   "kind": "buildings",
+   "id": 1000064,
+   "levels": 0
+  },
+  {
+   "name": "Scattershot",
+   "ru": "Швырятель",
+   "kind": "buildings",
+   "id": 1000067,
+   "levels": 6,
+   "dps": [
+    125,
+    185
+   ],
+   "hitpoints": [
+    3600,
+    5600
+   ]
+  },
+  {
+   "name": "Pet House",
+   "ru": "Дом для животных",
+   "kind": "buildings",
+   "id": 1000068,
+   "levels": 11,
+   "hitpoints": [
+    700,
+    1350
+   ]
+  },
+  {
+   "name": "Blacksmith",
+   "ru": "Плавильня",
+   "kind": "buildings",
+   "id": 1000070,
+   "levels": 9,
+   "hitpoints": [
+    700,
+    1500
+   ]
+  },
+  {
+   "name": "Hero Hall",
+   "ru": "Зал героев",
+   "kind": "buildings",
+   "id": 1000071,
+   "levels": 12,
+   "hitpoints": [
+    2000,
+    6000
+   ]
+  },
+  {
+   "name": "Spell Tower",
+   "ru": "Башня заклинаний",
+   "kind": "buildings",
+   "id": 1000072,
+   "levels": 3,
+   "hitpoints": [
+    2500,
+    3100
+   ]
+  },
+  {
+   "name": "Monolith",
+   "ru": "Монолит",
+   "kind": "buildings",
+   "id": 1000077,
+   "levels": 4,
+   "dps": [
+    150,
+    209
+   ],
+   "hitpoints": [
+    4747,
+    5656
+   ]
+  },
+  {
+   "name": "Multi-Gear Tower",
+   "ru": "Пушкострельная башня",
+   "kind": "buildings",
+   "id": 1000079,
+   "levels": 3,
+   "dps": [
+    300,
+    340
+   ],
+   "hitpoints": [
+    4000,
+    4350
+   ]
+  },
+  {
+   "name": "Sour Elixir Cauldron",
+   "ru": "Котел с кислым эликсиром",
+   "kind": "buildings",
+   "id": 1000083,
+   "levels": 0
+  },
+  {
+   "name": "Multi-Archer Tower",
+   "ru": "Башня, полная лучниц",
+   "kind": "buildings",
+   "id": 1000084,
+   "levels": 4,
+   "dps": [
+    60,
+    73
+   ],
+   "hitpoints": [
+    5000,
+    5500
+   ]
+  },
+  {
+   "name": "Ricochet Cannon",
+   "ru": "Рикошетная пушка",
+   "kind": "buildings",
+   "id": 1000085,
+   "levels": 4,
+   "dps": [
+    360,
+    412
+   ],
+   "hitpoints": [
+    5400,
+    6100
+   ]
+  },
+  {
+   "name": "Revenge Tower",
+   "ru": "Башня возмездия",
+   "kind": "buildings",
+   "id": 1000086,
+   "levels": 2,
+   "dps": [
+    50,
+    60
+   ],
+   "hitpoints": [
+    5800,
+    6200
+   ]
+  },
+  {
+   "name": "Firespitter",
+   "ru": "Огнепушка",
+   "kind": "buildings",
+   "id": 1000089,
+   "levels": 2,
+   "dps": [
+    46,
+    49
+   ],
+   "hitpoints": [
+    4500,
+    5000
+   ]
+  },
+  {
+   "name": "Helper Hut",
+   "ru": "Хижина помощников",
+   "kind": "buildings",
+   "id": 1000093,
+   "levels": 0
+  },
+  {
+   "name": "Crafting Station",
+   "ru": "Ремесленный станок",
+   "kind": "buildings",
+   "id": 1000097,
+   "levels": 0
+  },
+  {
+   "name": "Super Wizard Tower",
+   "ru": "Башня суперколдунов",
+   "kind": "buildings",
+   "id": 1000102,
+   "levels": 2,
+   "dps": [
+    290,
+    320
+   ],
+   "hitpoints": [
+    6000,
+    6300
+   ]
+  },
+  {
+   "name": "Bomb",
+   "ru": "Бомба",
+   "kind": "traps",
+   "id": 12000000,
+   "levels": 14
+  },
+  {
+   "name": "Spring Trap",
+   "ru": "Ловушка-пружина",
+   "kind": "traps",
+   "id": 12000001,
+   "levels": 13
+  },
+  {
+   "name": "Giant Bomb",
+   "ru": "Гигантская бомба",
+   "kind": "traps",
+   "id": 12000002,
+   "levels": 11
+  },
+  {
+   "name": "Air Bomb",
+   "ru": "Воздушная бомба",
+   "kind": "traps",
+   "id": 12000005,
+   "levels": 13
+  },
+  {
+   "name": "Seeking Air Mine",
+   "ru": "Мина воздушного поиска",
+   "kind": "traps",
+   "id": 12000006,
+   "levels": 7
+  },
+  {
+   "name": "Skeleton Trap",
+   "ru": "Скелет в шкафу",
+   "kind": "traps",
+   "id": 12000008,
+   "levels": 5
+  },
+  {
+   "name": "Tornado Trap",
+   "ru": "Ловушка с торнадо",
+   "kind": "traps",
+   "id": 12000016,
+   "levels": 3
+  },
+  {
+   "name": "Giga Bomb",
+   "ru": "Гигабомба",
+   "kind": "traps",
+   "id": 12000020,
+   "levels": 3
+  },
+  {
+   "name": "Barbarian",
+   "ru": "Варвар",
+   "kind": "troops",
+   "id": 4000000,
+   "space": 1,
+   "th": 1,
+   "building": "Barracks",
+   "buildingLevel": 1,
+   "levels": 12,
+   "air": false,
+   "ground": true,
+   "dps": [
+    9,
+    48
+   ],
+   "hitpoints": [
+    45,
+    290
+   ]
+  },
+  {
+   "name": "Archer",
+   "ru": "Лучница",
+   "kind": "troops",
+   "id": 4000001,
+   "space": 1,
+   "th": 2,
+   "building": "Barracks",
+   "buildingLevel": 2,
+   "levels": 13,
+   "air": true,
+   "ground": true,
+   "dps": [
+    8,
+    43
+   ],
+   "hitpoints": [
+    22,
+    72
+   ]
+  },
+  {
+   "name": "Goblin",
+   "ru": "Гоблин",
+   "kind": "troops",
+   "id": 4000002,
+   "space": 1,
+   "th": 2,
+   "building": "Barracks",
+   "buildingLevel": 4,
+   "levels": 9,
+   "air": false,
+   "ground": true,
+   "dps": [
+    11,
+    72
+   ],
+   "hitpoints": [
+    25,
+    146
+   ]
+  },
+  {
+   "name": "Giant",
+   "ru": "Гигант",
+   "kind": "troops",
+   "id": 4000003,
+   "space": 5,
+   "th": 2,
+   "building": "Barracks",
+   "buildingLevel": 3,
+   "levels": 14,
+   "air": false,
+   "ground": true,
+   "dps": [
+    12,
+    114
+   ],
+   "hitpoints": [
+    400,
+    3000
+   ]
+  },
+  {
+   "name": "Wall Breaker",
+   "ru": "Стенобой",
+   "kind": "troops",
+   "id": 4000004,
+   "space": 2,
+   "th": 3,
+   "building": "Barracks",
+   "buildingLevel": 5,
+   "levels": 14,
+   "air": false,
+   "ground": true,
+   "dps": [
+    10,
+    126
+   ],
+   "hitpoints": [
+    20,
+    170
+   ]
+  },
+  {
+   "name": "Balloon",
+   "ru": "Воздушный шар",
+   "kind": "troops",
+   "id": 4000005,
+   "space": 5,
+   "th": 4,
+   "building": "Barracks",
+   "buildingLevel": 6,
+   "levels": 12,
+   "air": false,
+   "ground": true,
+   "dps": [
+    25,
+    304
+   ],
+   "hitpoints": [
+    150,
+    1240
+   ]
+  },
+  {
+   "name": "Wizard",
+   "ru": "Колдун",
+   "kind": "troops",
+   "id": 4000006,
+   "space": 4,
+   "th": 5,
+   "building": "Barracks",
+   "buildingLevel": 7,
+   "levels": 14,
+   "air": true,
+   "ground": true,
+   "dps": [
+    50,
+    310
+   ],
+   "hitpoints": [
+    75,
+    330
+   ]
+  },
+  {
+   "name": "Healer",
+   "ru": "Целительница",
+   "kind": "troops",
+   "id": 4000007,
+   "space": 14,
+   "th": 6,
+   "building": "Barracks",
+   "buildingLevel": 8,
+   "levels": 11,
+   "air": false,
+   "ground": true,
+   "hitpoints": [
+    500,
+    2100
+   ]
+  },
+  {
+   "name": "Dragon",
+   "ru": "Дракон",
+   "kind": "troops",
+   "id": 4000008,
+   "space": 20,
+   "th": 7,
+   "building": "Barracks",
+   "buildingLevel": 9,
+   "levels": 12,
+   "air": true,
+   "ground": true,
+   "dps": [
+    140,
+    410
+   ],
+   "hitpoints": [
+    1900,
+    5700
+   ]
+  },
+  {
+   "name": "P.E.K.K.A",
+   "ru": "П.Е.К.К.А.",
+   "kind": "troops",
+   "id": 4000009,
+   "space": 25,
+   "th": 8,
+   "building": "Barracks",
+   "buildingLevel": 10,
+   "levels": 13,
+   "air": false,
+   "ground": true,
+   "dps": [
+    260,
+    940
+   ],
+   "hitpoints": [
+    3000,
+    8800
+   ]
+  },
+  {
+   "name": "Minion",
+   "ru": "Миньон",
+   "kind": "troops",
+   "id": 4000010,
+   "space": 2,
+   "th": 7,
+   "building": "Dark Barracks",
+   "buildingLevel": 1,
+   "levels": 14,
+   "air": true,
+   "ground": true,
+   "dps": [
+    38,
+    92
+   ],
+   "hitpoints": [
+    58,
+    140
+   ]
+  },
+  {
+   "name": "Hog Rider",
+   "ru": "Всадник на кабане",
+   "kind": "troops",
+   "id": 4000011,
+   "space": 5,
+   "th": 7,
+   "building": "Dark Barracks",
+   "buildingLevel": 2,
+   "levels": 14,
+   "air": false,
+   "ground": true,
+   "dps": [
+    60,
+    225
+   ],
+   "hitpoints": [
+    270,
+    1500
+   ]
+  },
+  {
+   "name": "Valkyrie",
+   "ru": "Валькирия",
+   "kind": "troops",
+   "id": 4000012,
+   "space": 8,
+   "th": 8,
+   "building": "Dark Barracks",
+   "buildingLevel": 3,
+   "levels": 11,
+   "air": false,
+   "ground": true,
+   "dps": [
+    94,
+    238
+   ],
+   "hitpoints": [
+    750,
+    2600
+   ]
+  },
+  {
+   "name": "Golem",
+   "ru": "Голем",
+   "kind": "troops",
+   "id": 4000013,
+   "space": 30,
+   "th": 8,
+   "building": "Dark Barracks",
+   "buildingLevel": 4,
+   "levels": 14,
+   "air": false,
+   "ground": true,
+   "dps": [
+    35,
+    100
+   ],
+   "hitpoints": [
+    5100,
+    9600
+   ]
+  },
+  {
+   "name": "Witch",
+   "ru": "Ведьма",
+   "kind": "troops",
+   "id": 4000015,
+   "space": 12,
+   "th": 9,
+   "building": "Dark Barracks",
+   "buildingLevel": 5,
+   "levels": 7,
+   "air": true,
+   "ground": true,
+   "dps": [
+    100,
+    220
+   ],
+   "hitpoints": [
+    300,
+    560
+   ]
+  },
+  {
+   "name": "Lava Hound",
+   "ru": "Адская гончая",
+   "kind": "troops",
+   "id": 4000017,
+   "space": 30,
+   "th": 9,
+   "building": "Dark Barracks",
+   "buildingLevel": 6,
+   "levels": 7,
+   "air": false,
+   "ground": true,
+   "dps": [
+    10,
+    22
+   ],
+   "hitpoints": [
+    6100,
+    8500
+   ]
+  },
+  {
+   "name": "Bowler",
+   "ru": "Вышибала",
+   "kind": "troops",
+   "id": 4000022,
+   "space": 6,
+   "th": 10,
+   "building": "Dark Barracks",
+   "buildingLevel": 7,
+   "levels": 10,
+   "air": false,
+   "ground": true,
+   "dps": [
+    60,
+    156
+   ],
+   "hitpoints": [
+    325,
+    850
+   ]
+  },
+  {
+   "name": "Baby Dragon",
+   "ru": "Дракончик",
+   "kind": "troops",
+   "id": 4000023,
+   "space": 10,
+   "th": 9,
+   "building": "Barracks",
+   "buildingLevel": 11,
+   "levels": 11,
+   "air": true,
+   "ground": true,
+   "dps": [
+    75,
+    175
+   ],
+   "hitpoints": [
+    1200,
+    2200
+   ]
+  },
+  {
+   "name": "Miner",
+   "ru": "Шахтер",
+   "kind": "troops",
+   "id": 4000024,
+   "space": 6,
+   "th": 10,
+   "building": "Barracks",
+   "buildingLevel": 12,
+   "levels": 12,
+   "air": false,
+   "ground": true,
+   "dps": [
+    80,
+    195
+   ],
+   "hitpoints": [
+    550,
+    2050
+   ]
+  },
+  {
+   "name": "Super Barbarian",
+   "ru": "Суперварвар",
+   "kind": "troops",
+   "id": 4000026,
+   "space": 5,
+   "th": 1,
+   "building": "Barracks",
+   "buildingLevel": 1,
+   "levels": 8,
+   "air": false,
+   "ground": true,
+   "dps": [
+    120,
+    250
+   ],
+   "hitpoints": [
+    700,
+    1350
+   ]
+  },
+  {
+   "name": "Super Archer",
+   "ru": "Суперлучница",
+   "kind": "troops",
+   "id": 4000027,
+   "space": 12,
+   "th": 2,
+   "building": "Barracks",
+   "buildingLevel": 2,
+   "levels": 9,
+   "air": true,
+   "ground": true,
+   "dps": [
+    84,
+    166
+   ],
+   "hitpoints": [
+    300,
+    625
+   ]
+  },
+  {
+   "name": "Super Wall Breaker",
+   "ru": "Суперстенобой",
+   "kind": "troops",
+   "id": 4000028,
+   "space": 8,
+   "th": 3,
+   "building": "Barracks",
+   "buildingLevel": 5,
+   "levels": 10,
+   "air": false,
+   "ground": true,
+   "dps": [
+    34,
+    170
+   ],
+   "hitpoints": [
+    250,
+    575
+   ]
+  },
+  {
+   "name": "Super Giant",
+   "ru": "Супергигант",
+   "kind": "troops",
+   "id": 4000029,
+   "space": 10,
+   "th": 2,
+   "building": "Barracks",
+   "buildingLevel": 3,
+   "levels": 10,
+   "air": false,
+   "ground": true,
+   "dps": [
+    90,
+    190
+   ],
+   "hitpoints": [
+    3200,
+    5300
+   ]
+  },
+  {
+   "name": "Ice Wizard",
+   "ru": "Ледяной колдун",
+   "kind": "troops",
+   "id": 4000030,
+   "space": 4,
+   "building": "Barracks",
+   "buildingLevel": 0,
+   "levels": 13,
+   "air": true,
+   "ground": true,
+   "dps": [
+    48,
+    278
+   ],
+   "hitpoints": [
+    180,
+    744
+   ]
+  },
+  {
+   "name": "Battle Ram",
+   "ru": "Боевой таран",
+   "kind": "troops",
+   "id": 4000045,
+   "space": 4,
+   "building": "Barracks",
+   "buildingLevel": 0,
+   "levels": 12,
+   "air": false,
+   "ground": true,
+   "dps": [
+    1250,
+    4000
+   ],
+   "hitpoints": [
+    300,
+    575
+   ]
+  },
+  {
+   "name": "Royal Ghost",
+   "ru": "Королевский призрак",
+   "kind": "troops",
+   "id": 4000047,
+   "space": 8,
+   "building": "Barracks",
+   "buildingLevel": 0,
+   "levels": 12,
+   "air": false,
+   "ground": true,
+   "dps": [
+    200,
+    1080
+   ],
+   "hitpoints": [
+    110,
+    350
+   ]
+  },
+  {
+   "name": "Pumpkin Barbarian",
+   "ru": "Тыквенный варвар",
+   "kind": "troops",
+   "id": 4000048,
+   "space": 1,
+   "th": 1,
+   "building": "Barracks",
+   "buildingLevel": 1,
+   "levels": 7,
+   "air": false,
+   "ground": true,
+   "dps": [
+    8,
+    30
+   ],
+   "hitpoints": [
+    15,
+    42
+   ]
+  },
+  {
+   "name": "Giant Skeleton",
+   "ru": "Гигантский скелет",
+   "kind": "troops",
+   "id": 4000050,
+   "space": 20,
+   "th": 2,
+   "building": "Barracks",
+   "buildingLevel": 3,
+   "levels": 11,
+   "air": false,
+   "ground": true,
+   "dps": [
+    22,
+    156
+   ],
+   "hitpoints": [
+    1000,
+    5000
+   ]
+  },
+  {
+   "name": "Wall Wrecker",
+   "ru": "Разрушитель стен",
+   "kind": "troops",
+   "id": 4000051,
+   "space": 1,
+   "th": 12,
+   "building": "Workshop",
+   "buildingLevel": 1,
+   "levels": 6,
+   "air": false,
+   "ground": true,
+   "dps": [
+    250,
+    500
+   ],
+   "hitpoints": [
+    5500,
+    8500
+   ]
+  },
+  {
+   "name": "Battle Blimp",
+   "ru": "Боевой дирижабль",
+   "kind": "troops",
+   "id": 4000052,
+   "space": 1,
+   "th": 12,
+   "building": "Workshop",
+   "buildingLevel": 2,
+   "levels": 5,
+   "air": false,
+   "ground": true,
+   "dps": [
+    100,
+    260
+   ],
+   "hitpoints": [
+    3000,
+    5000
+   ]
+  },
+  {
+   "name": "Yeti",
+   "ru": "Йети",
+   "kind": "troops",
+   "id": 4000053,
+   "space": 18,
+   "th": 12,
+   "building": "Barracks",
+   "buildingLevel": 14,
+   "levels": 7,
+   "air": false,
+   "ground": true,
+   "dps": [
+    230,
+    350
+   ],
+   "hitpoints": [
+    2900,
+    4300
+   ]
+  },
+  {
+   "name": "Sneaky Goblin",
+   "ru": "Коварный гоблин",
+   "kind": "troops",
+   "id": 4000055,
+   "space": 3,
+   "th": 2,
+   "building": "Barracks",
+   "buildingLevel": 4,
+   "levels": 5,
+   "air": false,
+   "ground": true,
+   "dps": [
+    120,
+    180
+   ],
+   "hitpoints": [
+    200,
+    350
+   ]
+  },
+  {
+   "name": "Super Miner",
+   "ru": "Супершахтер",
+   "kind": "troops",
+   "id": 4000056,
+   "space": 24,
+   "th": 10,
+   "building": "Barracks",
+   "buildingLevel": 12,
+   "levels": 12,
+   "air": false,
+   "ground": true,
+   "dps": [
+    80,
+    265
+   ],
+   "hitpoints": [
+    1700,
+    5000
+   ]
+  },
+  {
+   "name": "Rocket Balloon",
+   "ru": "Ракетный шар",
+   "kind": "troops",
+   "id": 4000057,
+   "space": 8,
+   "th": 4,
+   "building": "Barracks",
+   "buildingLevel": 6,
+   "levels": 8,
+   "air": false,
+   "ground": true,
+   "dps": [
+    170,
+    304
+   ],
+   "hitpoints": [
+    390,
+    1240
+   ]
+  },
+  {
+   "name": "Ice Golem",
+   "ru": "Ледяной голем",
+   "kind": "troops",
+   "id": 4000058,
+   "space": 15,
+   "th": 11,
+   "building": "Dark Barracks",
+   "buildingLevel": 8,
+   "levels": 9,
+   "air": false,
+   "ground": true,
+   "dps": [
+    24,
+    56
+   ],
+   "hitpoints": [
+    2600,
+    4350
+   ]
+  },
+  {
+   "name": "Electro Dragon",
+   "ru": "Электродракон",
+   "kind": "troops",
+   "id": 4000059,
+   "space": 30,
+   "th": 11,
+   "building": "Barracks",
+   "buildingLevel": 13,
+   "levels": 9,
+   "air": true,
+   "ground": true,
+   "dps": [
+    240,
+    490
+   ],
+   "hitpoints": [
+    3200,
+    6500
+   ]
+  },
+  {
+   "name": "Skeleton Barrel",
+   "ru": "Бочка со скелетами",
+   "kind": "troops",
+   "id": 4000061,
+   "space": 5,
+   "th": 4,
+   "building": "Barracks",
+   "buildingLevel": 6,
+   "levels": 9,
+   "air": false,
+   "ground": true,
+   "dps": [
+    75,
+    768
+   ],
+   "hitpoints": [
+    150,
+    940
+   ]
+  },
+  {
+   "name": "Stone Slammer",
+   "ru": "Камнебросатель",
+   "kind": "troops",
+   "id": 4000062,
+   "space": 1,
+   "th": 12,
+   "building": "Workshop",
+   "buildingLevel": 3,
+   "levels": 5,
+   "air": false,
+   "ground": true,
+   "dps": [
+    400,
+    750
+   ],
+   "hitpoints": [
+    5600,
+    6800
+   ]
+  },
+  {
+   "name": "Inferno Dragon",
+   "ru": "Пламенный дракон",
+   "kind": "troops",
+   "id": 4000063,
+   "space": 15,
+   "th": 9,
+   "building": "Barracks",
+   "buildingLevel": 11,
+   "levels": 11,
+   "air": true,
+   "ground": true,
+   "dps": [
+    55,
+    89
+   ],
+   "hitpoints": [
+    1150,
+    2500
+   ]
+  },
+  {
+   "name": "Super Valkyrie",
+   "ru": "Супервалькирия",
+   "kind": "troops",
+   "id": 4000064,
+   "space": 20,
+   "th": 8,
+   "building": "Dark Barracks",
+   "buildingLevel": 3,
+   "levels": 11,
+   "air": false,
+   "ground": true,
+   "dps": [
+    100,
+    375
+   ],
+   "hitpoints": [
+    1200,
+    3900
+   ]
+  },
+  {
+   "name": "Dragon Rider",
+   "ru": "Всадник на драконе",
+   "kind": "troops",
+   "id": 4000065,
+   "space": 25,
+   "th": 13,
+   "building": "Barracks",
+   "buildingLevel": 15,
+   "levels": 6,
+   "air": true,
+   "ground": true,
+   "dps": [
+    340,
+    520
+   ],
+   "hitpoints": [
+    4100,
+    6200
+   ]
+  },
+  {
+   "name": "Super Witch",
+   "ru": "Суперведьма",
+   "kind": "troops",
+   "id": 4000066,
+   "space": 40,
+   "th": 9,
+   "building": "Dark Barracks",
+   "buildingLevel": 5,
+   "levels": 7,
+   "air": true,
+   "ground": true,
+   "dps": [
+    240,
+    420
+   ],
+   "hitpoints": [
+    2400,
+    3600
+   ]
+  },
+  {
+   "name": "M.E.C.H.A",
+   "ru": "М.Е.Х.А.",
+   "kind": "troops",
+   "id": 4000067,
+   "space": 10,
+   "building": "Barracks",
+   "buildingLevel": 0,
+   "levels": 12,
+   "air": false,
+   "ground": true,
+   "dps": [
+    30,
+    215
+   ],
+   "hitpoints": [
+    400,
+    4480
+   ]
+  },
+  {
+   "name": "Party Wizard",
+   "ru": "Диско-колдун",
+   "kind": "troops",
+   "id": 4000072,
+   "space": 4,
+   "building": "Barracks",
+   "buildingLevel": 0,
+   "levels": 12,
+   "air": true,
+   "ground": true,
+   "dps": [
+    75,
+    413
+   ],
+   "hitpoints": [
+    72,
+    278
+   ]
+  },
+  {
+   "name": "Siege Barracks",
+   "ru": "Осадные казармы",
+   "kind": "troops",
+   "id": 4000075,
+   "space": 1,
+   "th": 13,
+   "building": "Workshop",
+   "buildingLevel": 4,
+   "levels": 5,
+   "air": false,
+   "ground": true,
+   "hitpoints": [
+    3300,
+    4800
+   ]
+  },
+  {
+   "name": "Ice Hound",
+   "ru": "Ледяная гончая",
+   "kind": "troops",
+   "id": 4000076,
+   "space": 40,
+   "th": 9,
+   "building": "Dark Barracks",
+   "buildingLevel": 6,
+   "levels": 7,
+   "air": false,
+   "ground": true,
+   "dps": [
+    2,
+    20
+   ],
+   "hitpoints": [
+    7500,
+    10500
+   ]
+  },
+  {
+   "name": "Super Bowler",
+   "ru": "Супервышибала",
+   "kind": "troops",
+   "id": 4000080,
+   "space": 30,
+   "th": 10,
+   "building": "Dark Barracks",
+   "buildingLevel": 7,
+   "levels": 10,
+   "air": false,
+   "ground": true,
+   "dps": [
+    125,
+    300
+   ],
+   "hitpoints": [
+    1000,
+    3600
+   ]
+  },
+  {
+   "name": "Super Dragon",
+   "ru": "Супердракон",
+   "kind": "troops",
+   "id": 4000081,
+   "space": 40,
+   "th": 7,
+   "building": "Barracks",
+   "buildingLevel": 9,
+   "levels": 10,
+   "air": true,
+   "ground": true,
+   "dps": [
+    60,
+    103
+   ],
+   "hitpoints": [
+    3900,
+    8000
+   ]
+  },
+  {
+   "name": "Headhunter",
+   "ru": "Охотница за головами",
+   "kind": "troops",
+   "id": 4000082,
+   "space": 6,
+   "th": 12,
+   "building": "Dark Barracks",
+   "buildingLevel": 9,
+   "levels": 3,
+   "air": true,
+   "ground": true,
+   "dps": [
+    105,
+    125
+   ],
+   "hitpoints": [
+    360,
+    440
+   ]
+  },
+  {
+   "name": "Super Wizard",
+   "ru": "Суперколдун",
+   "kind": "troops",
+   "id": 4000083,
+   "space": 10,
+   "th": 5,
+   "building": "Barracks",
+   "buildingLevel": 7,
+   "levels": 10,
+   "air": true,
+   "ground": true,
+   "dps": [
+    140,
+    335
+   ],
+   "hitpoints": [
+    250,
+    700
+   ]
+  },
+  {
+   "name": "Super Minion",
+   "ru": "Суперминьон",
+   "kind": "troops",
+   "id": 4000084,
+   "space": 12,
+   "th": 7,
+   "building": "Dark Barracks",
+   "buildingLevel": 1,
+   "levels": 11,
+   "air": true,
+   "ground": true,
+   "dps": [
+    200,
+    400
+   ],
+   "hitpoints": [
+    1100,
+    2300
+   ]
+  },
+  {
+   "name": "Log Launcher",
+   "ru": "Бревномет",
+   "kind": "troops",
+   "id": 4000087,
+   "space": 1,
+   "th": 13,
+   "building": "Workshop",
+   "buildingLevel": 5,
+   "levels": 5,
+   "air": false,
+   "ground": true,
+   "dps": [
+    140,
+    220
+   ],
+   "hitpoints": [
+    4000,
+    5500
+   ]
+  },
+  {
+   "name": "Flame Flinger",
+   "ru": "Огнеметатель",
+   "kind": "troops",
+   "id": 4000091,
+   "space": 1,
+   "th": 14,
+   "building": "Workshop",
+   "buildingLevel": 6,
+   "levels": 5,
+   "air": false,
+   "ground": true,
+   "dps": [
+    45,
+    65
+   ],
+   "hitpoints": [
+    1700,
+    2100
+   ]
+  },
+  {
+   "name": "Battle Drill",
+   "ru": "Боевой бур",
+   "kind": "troops",
+   "id": 4000092,
+   "space": 1,
+   "th": 15,
+   "building": "Workshop",
+   "buildingLevel": 7,
+   "levels": 5,
+   "air": false,
+   "ground": true,
+   "dps": [
+    430,
+    590
+   ],
+   "hitpoints": [
+    4600,
+    5800
+   ]
+  },
+  {
+   "name": "Ram Rider",
+   "ru": "Всадница на баране",
+   "kind": "troops",
+   "id": 4000094,
+   "space": 12,
+   "building": "Barracks",
+   "buildingLevel": 0,
+   "levels": 12,
+   "air": false,
+   "ground": true,
+   "dps": [
+    60,
+    350
+   ],
+   "hitpoints": [
+    700,
+    3000
+   ]
+  },
+  {
+   "name": "Electro Titan",
+   "ru": "Электротитанида",
+   "kind": "troops",
+   "id": 4000095,
+   "space": 32,
+   "th": 14,
+   "building": "Barracks",
+   "buildingLevel": 16,
+   "levels": 4,
+   "air": true,
+   "ground": true,
+   "dps": [
+    180,
+    240
+   ],
+   "hitpoints": [
+    7200,
+    8400
+   ]
+  },
+  {
+   "name": "Apprentice Warden",
+   "ru": "Ученик хранителя",
+   "kind": "troops",
+   "id": 4000097,
+   "space": 20,
+   "th": 13,
+   "building": "Dark Barracks",
+   "buildingLevel": 10,
+   "levels": 4,
+   "air": true,
+   "ground": true,
+   "dps": [
+    170,
+    215
+   ],
+   "hitpoints": [
+    1500,
+    1950
+   ]
+  },
+  {
+   "name": "Super Hog Rider",
+   "ru": "Супервсадник на кабане",
+   "kind": "troops",
+   "id": 4000098,
+   "space": 12,
+   "th": 7,
+   "building": "Dark Barracks",
+   "buildingLevel": 2,
+   "levels": 11,
+   "air": false,
+   "ground": true,
+   "dps": [
+    100,
+    270
+   ],
+   "hitpoints": [
+    800,
+    2100
+   ]
+  },
+  {
+   "name": "Barcher",
+   "ru": "Варвар-лучник",
+   "kind": "troops",
+   "id": 4000101,
+   "space": 3,
+   "th": 1,
+   "building": "Barracks",
+   "buildingLevel": 1,
+   "levels": 12,
+   "air": true,
+   "ground": true,
+   "dps": [
+    40,
+    84
+   ],
+   "hitpoints": [
+    110,
+    465
+   ]
+  },
+  {
+   "name": "Witch Golem",
+   "ru": "Ведьмоголем",
+   "kind": "troops",
+   "id": 4000102,
+   "space": 41,
+   "th": 1,
+   "building": "Barracks",
+   "buildingLevel": 1,
+   "levels": 11,
+   "air": false,
+   "ground": true,
+   "dps": [
+    130,
+    260
+   ],
+   "hitpoints": [
+    3200,
+    9200
+   ]
+  },
+  {
+   "name": "Hog Wizard",
+   "ru": "Всадник-колдун",
+   "kind": "troops",
+   "id": 4000103,
+   "space": 7,
+   "th": 1,
+   "building": "Barracks",
+   "buildingLevel": 1,
+   "levels": 11,
+   "air": true,
+   "ground": true,
+   "dps": [
+    57,
+    310
+   ],
+   "hitpoints": [
+    248,
+    1514
+   ]
+  },
+  {
+   "name": "Lavaloon",
+   "ru": "Лавашар",
+   "kind": "troops",
+   "id": 4000104,
+   "space": 35,
+   "th": 1,
+   "building": "Barracks",
+   "buildingLevel": 1,
+   "levels": 12,
+   "air": false,
+   "ground": true,
+   "dps": [
+    50,
+    227
+   ],
+   "hitpoints": [
+    1080,
+    5150
+   ]
+  },
+  {
+   "name": "Root Rider",
+   "ru": "Лесная всадница",
+   "kind": "troops",
+   "id": 4000110,
+   "space": 20,
+   "th": 15,
+   "building": "Barracks",
+   "buildingLevel": 17,
+   "levels": 3,
+   "air": false,
+   "ground": true,
+   "dps": [
+    95,
+    115
+   ],
+   "hitpoints": [
+    6200,
+    6500
+   ]
+  },
+  {
+   "name": "C.O.O.K.I.E",
+   "ru": "П.Е.Ч.Е.Н.Ь.К.А.",
+   "kind": "troops",
+   "id": 4000118,
+   "space": 10,
+   "building": "Barracks",
+   "buildingLevel": 0,
+   "levels": 12,
+   "air": false,
+   "ground": true,
+   "dps": [
+    8200,
+    10400
+   ],
+   "hitpoints": [
+    400,
+    2600
+   ]
+  },
+  {
+   "name": "Firecracker",
+   "ru": "Огненная лучница",
+   "kind": "troops",
+   "id": 4000119,
+   "space": 10,
+   "building": "Barracks",
+   "buildingLevel": 0,
+   "levels": 12,
+   "air": true,
+   "ground": true,
+   "dps": [
+    50,
+    260
+   ],
+   "hitpoints": [
+    100,
+    470
+   ]
+  },
+  {
+   "name": "Azure Dragon",
+   "ru": "Лазурный дракон",
+   "kind": "troops",
+   "id": 4000120,
+   "space": 40,
+   "building": "Barracks",
+   "buildingLevel": 0,
+   "levels": 12,
+   "air": true,
+   "ground": true,
+   "dps": [
+    130,
+    240
+   ],
+   "hitpoints": [
+    2400,
+    8000
+   ]
+  },
+  {
+   "name": "Barbarian Kicker",
+   "ru": "Варвар-нападающий",
+   "kind": "troops",
+   "id": 4000121,
+   "space": 12,
+   "building": "Barracks",
+   "buildingLevel": 0,
+   "levels": 12,
+   "air": false,
+   "ground": true,
+   "dps": [
+    70,
+    200
+   ],
+   "hitpoints": [
+    450,
+    2500
+   ]
+  },
+  {
+   "name": "Giant Thrower",
+   "ru": "Гигант с мячом",
+   "kind": "troops",
+   "id": 4000122,
+   "space": 15,
+   "building": "Barracks",
+   "buildingLevel": 0,
+   "levels": 12,
+   "air": false,
+   "ground": true,
+   "dps": [
+    100,
+    210
+   ],
+   "hitpoints": [
+    500,
+    4000
+   ]
+  },
+  {
+   "name": "Druid",
+   "ru": "Друид",
+   "kind": "troops",
+   "id": 4000123,
+   "space": 16,
+   "th": 14,
+   "building": "Dark Barracks",
+   "buildingLevel": 11,
+   "levels": 5,
+   "air": true,
+   "ground": true,
+   "hitpoints": [
+    1300,
+    1700
+   ]
+  },
+  {
+   "name": "Broom Witch",
+   "ru": "Ведьма на метле",
+   "kind": "troops",
+   "id": 4000125,
+   "space": 20,
+   "building": "Barracks",
+   "buildingLevel": 0,
+   "levels": 12,
+   "air": true,
+   "ground": true,
+   "dps": [
+    100,
+    400
+   ],
+   "hitpoints": [
+    800,
+    4700
+   ]
+  },
+  {
+   "name": "Ice Minion",
+   "ru": "Ледяной миньон",
+   "kind": "troops",
+   "id": 4000130,
+   "space": 4,
+   "th": 1,
+   "building": "Barracks",
+   "buildingLevel": 1,
+   "levels": 13,
+   "air": true,
+   "ground": true,
+   "dps": [
+    63,
+    135
+   ],
+   "hitpoints": [
+    264,
+    528
+   ]
+  },
+  {
+   "name": "Thrower",
+   "ru": "Метатель",
+   "kind": "troops",
+   "id": 4000132,
+   "space": 16,
+   "th": 16,
+   "building": "Barracks",
+   "buildingLevel": 18,
+   "levels": 4,
+   "air": true,
+   "ground": true,
+   "dps": [
+    190,
+    240
+   ],
+   "hitpoints": [
+    2100,
+    2800
+   ]
+  },
+  {
+   "name": "Troop Launcher",
+   "ru": "Войскомет",
+   "kind": "troops",
+   "id": 4000135,
+   "space": 1,
+   "th": 16,
+   "building": "Workshop",
+   "buildingLevel": 8,
+   "levels": 4,
+   "air": true,
+   "ground": true,
+   "hitpoints": [
+    2000,
+    2600
+   ]
+  },
+  {
+   "name": "Debt Collector",
+   "ru": "Коллектор",
+   "kind": "troops",
+   "id": 4000136,
+   "space": 4,
+   "building": "Barracks",
+   "buildingLevel": 0,
+   "levels": 12,
+   "air": false,
+   "ground": true,
+   "dps": [
+    30,
+    85
+   ],
+   "hitpoints": [
+    80,
+    300
+   ]
+  },
+  {
+   "name": "Snake Barrel",
+   "ru": "Бочка со змеями",
+   "kind": "troops",
+   "id": 4000142,
+   "space": 8,
+   "th": 1,
+   "building": "Barracks",
+   "buildingLevel": 1,
+   "levels": 12,
+   "air": false,
+   "ground": true,
+   "dps": [
+    22,
+    88
+   ],
+   "hitpoints": [
+    222,
+    888
+   ]
+  },
+  {
+   "name": "Super Yeti",
+   "ru": "Суперйети",
+   "kind": "troops",
+   "id": 4000147,
+   "space": 35,
+   "th": 12,
+   "building": "Barracks",
+   "buildingLevel": 14,
+   "levels": 7,
+   "air": false,
+   "ground": true,
+   "dps": [
+    360,
+    525
+   ],
+   "hitpoints": [
+    4600,
+    7000
+   ]
+  },
+  {
+   "name": "Furnace",
+   "ru": "Печь",
+   "kind": "troops",
+   "id": 4000150,
+   "space": 18,
+   "th": 15,
+   "building": "Dark Barracks",
+   "buildingLevel": 12,
+   "levels": 4,
+   "air": true,
+   "ground": true,
+   "dps": [
+    1,
+    4
+   ],
+   "hitpoints": [
+    1530,
+    1800
+   ]
+  },
+  {
+   "name": "Giant Giant",
+   "ru": "Гигантский гигант",
+   "kind": "troops",
+   "id": 4000156,
+   "space": 50,
+   "building": "Barracks",
+   "buildingLevel": 0,
+   "levels": 15,
+   "air": false,
+   "ground": true,
+   "dps": [
+    110,
+    980
+   ],
+   "hitpoints": [
+    800,
+    25000
+   ]
+  },
+  {
+   "name": "K.A.N.E",
+   "ru": "К.Е.Й.Н.",
+   "kind": "troops",
+   "id": 4000157,
+   "space": 75,
+   "building": "Barracks",
+   "buildingLevel": 0,
+   "levels": 15,
+   "air": true,
+   "ground": true,
+   "dps": [
+    200,
+    760
+   ],
+   "hitpoints": [
+    1100,
+    9000
+   ]
+  },
+  {
+   "name": "The Disarmer",
+   "ru": "Беспредельщица",
+   "kind": "troops",
+   "id": 4000158,
+   "space": 60,
+   "building": "Barracks",
+   "buildingLevel": 0,
+   "levels": 12,
+   "air": false,
+   "ground": true,
+   "dps": [
+    100,
+    340
+   ],
+   "hitpoints": [
+    1300,
+    7000
+   ]
+  },
+  {
+   "name": "YEETer",
+   "ru": "Швырятель",
+   "kind": "troops",
+   "id": 4000159,
+   "space": 45,
+   "building": "Barracks",
+   "buildingLevel": 0,
+   "levels": 15,
+   "air": true,
+   "ground": true,
+   "dps": [
+    66,
+    255
+   ],
+   "hitpoints": [
+    1150,
+    5500
+   ]
+  },
+  {
+   "name": "YEETer",
+   "ru": "Швырятель",
+   "kind": "troops",
+   "id": 4000164,
+   "space": 45,
+   "building": "Barracks",
+   "buildingLevel": 0,
+   "levels": 15,
+   "air": true,
+   "ground": true,
+   "dps": [
+    30,
+    230
+   ],
+   "hitpoints": [
+    800,
+    5500
+   ]
+  },
+  {
+   "name": "The Disarmer",
+   "ru": "Беспредельщица",
+   "kind": "troops",
+   "id": 4000165,
+   "space": 60,
+   "building": "Barracks",
+   "buildingLevel": 0,
+   "levels": 12,
+   "air": false,
+   "ground": true,
+   "dps": [
+    100,
+    340
+   ],
+   "hitpoints": [
+    1300,
+    7000
+   ]
+  },
+  {
+   "name": "Meteor Golem",
+   "ru": "Метеоритный голем",
+   "kind": "troops",
+   "id": 4000167,
+   "space": 40,
+   "building": "Barracks",
+   "buildingLevel": 0,
+   "levels": 12,
+   "air": true,
+   "ground": true,
+   "dps": [
+    160,
+    500
+   ],
+   "hitpoints": [
+    4000,
+    15000
+   ]
+  },
+  {
+   "name": "Meteor Golem",
+   "ru": "Метеоритный голем",
+   "kind": "troops",
+   "id": 4000177,
+   "space": 40,
+   "th": 17,
+   "building": "Barracks",
+   "buildingLevel": 19,
+   "levels": 3,
+   "air": true,
+   "ground": true,
+   "dps": [
+    550,
+    650
+   ],
+   "hitpoints": [
+    15000,
+    19000
+   ]
+  },
+  {
+   "name": "Lightning Spell",
+   "ru": "Грозовое заклинание",
+   "kind": "spells",
+   "id": 26000000,
+   "space": 1,
+   "th": 5,
+   "building": "Spell Factory",
+   "buildingLevel": 1,
+   "levels": 13,
+   "radius": [
+    2.0,
+    2.0
+   ]
+  },
+  {
+   "name": "Healing Spell",
+   "ru": "Исцеляющее заклинание",
+   "kind": "spells",
+   "id": 26000001,
+   "space": 2,
+   "th": 6,
+   "building": "Spell Factory",
+   "buildingLevel": 2,
+   "levels": 12,
+   "duration": [
+    12,
+    12
+   ],
+   "radius": [
+    5.0,
+    5.0
+   ]
+  },
+  {
+   "name": "Rage Spell",
+   "ru": "Заклинание ярости",
+   "kind": "spells",
+   "id": 26000002,
+   "space": 2,
+   "th": 7,
+   "building": "Spell Factory",
+   "buildingLevel": 3,
+   "levels": 6,
+   "duration": [
+    18,
+    18
+   ],
+   "radius": [
+    5.0,
+    5.0
+   ]
+  },
+  {
+   "name": "Jump Spell",
+   "ru": "Заклинание прыжка",
+   "kind": "spells",
+   "id": 26000003,
+   "space": 2,
+   "th": 9,
+   "building": "Spell Factory",
+   "buildingLevel": 4,
+   "levels": 5,
+   "duration": [
+    20,
+    100
+   ],
+   "radius": [
+    3.5,
+    3.5
+   ]
+  },
+  {
+   "name": "Freeze Spell",
+   "ru": "Замораживающее заклинание",
+   "kind": "spells",
+   "id": 26000005,
+   "space": 1,
+   "th": 9,
+   "building": "Spell Factory",
+   "buildingLevel": 4,
+   "levels": 7,
+   "radius": [
+    3.5,
+    3.5
+   ]
+  },
+  {
+   "name": "Santa's Surprise",
+   "ru": "Сюрприз от Санты",
+   "kind": "spells",
+   "id": 26000006,
+   "space": 2,
+   "th": 5,
+   "building": "Spell Factory",
+   "buildingLevel": 1,
+   "levels": 13,
+   "radius": [
+    1.5,
+    1.5
+   ]
+  },
+  {
+   "name": "Poison Spell",
+   "ru": "Ядовитое заклинание",
+   "kind": "spells",
+   "id": 26000009,
+   "space": 1,
+   "th": 8,
+   "building": "Dark Spell Factory",
+   "buildingLevel": 1,
+   "levels": 12,
+   "radius": [
+    4.0,
+    4.0
+   ]
+  },
+  {
+   "name": "Earthquake Spell",
+   "ru": "Землетрясущее заклинание",
+   "kind": "spells",
+   "id": 26000010,
+   "space": 1,
+   "th": 8,
+   "building": "Dark Spell Factory",
+   "buildingLevel": 2,
+   "levels": 5,
+   "radius": [
+    3.5,
+    4.7
+   ]
+  },
+  {
+   "name": "Haste Spell",
+   "ru": "Спешное заклинание",
+   "kind": "spells",
+   "id": 26000011,
+   "space": 1,
+   "th": 9,
+   "building": "Dark Spell Factory",
+   "buildingLevel": 3,
+   "levels": 7,
+   "radius": [
+    4.0,
+    5.0
+   ]
+  },
+  {
+   "name": "Clone Spell",
+   "ru": "Клонирующее заклинание",
+   "kind": "spells",
+   "id": 26000016,
+   "space": 3,
+   "th": 10,
+   "building": "Spell Factory",
+   "buildingLevel": 5,
+   "levels": 8,
+   "radius": [
+    3.5,
+    3.5
+   ]
+  },
+  {
+   "name": "Skeleton Spell",
+   "ru": "Скелетное заклинание",
+   "kind": "spells",
+   "id": 26000017,
+   "space": 1,
+   "th": 9,
+   "building": "Dark Spell Factory",
+   "buildingLevel": 4,
+   "levels": 8,
+   "radius": [
+    2.2,
+    2.2
+   ]
+  },
+  {
+   "name": "Bat Spell",
+   "ru": "Заклинание летучих мышей",
+   "kind": "spells",
+   "id": 26000028,
+   "space": 1,
+   "th": 10,
+   "building": "Dark Spell Factory",
+   "buildingLevel": 5,
+   "levels": 8,
+   "radius": [
+    2.2,
+    2.2
+   ]
+  },
+  {
+   "name": "Invisibility Spell",
+   "ru": "Заклинание невидимости",
+   "kind": "spells",
+   "id": 26000035,
+   "space": 1,
+   "th": 11,
+   "building": "Spell Factory",
+   "buildingLevel": 6,
+   "levels": 4,
+   "radius": [
+    4.0,
+    4.0
+   ]
+  },
+  {
+   "name": "Recall Spell",
+   "ru": "Отзывающее заклинание",
+   "kind": "spells",
+   "id": 26000053,
+   "space": 2,
+   "th": 13,
+   "building": "Spell Factory",
+   "buildingLevel": 7,
+   "levels": 6,
+   "radius": [
+    5.0,
+    5.0
+   ]
+  },
+  {
+   "name": "Overgrowth Spell",
+   "ru": "Заклинание разрастания",
+   "kind": "spells",
+   "id": 26000070,
+   "space": 2,
+   "th": 12,
+   "building": "Dark Spell Factory",
+   "buildingLevel": 6,
+   "levels": 4,
+   "radius": [
+    6.0,
+    6.0
+   ]
+  },
+  {
+   "name": "Bag of Frostmites",
+   "ru": "Мешок снежных блох",
+   "kind": "spells",
+   "id": 26000073,
+   "space": 1,
+   "th": 5,
+   "building": "Spell Factory",
+   "buildingLevel": 1,
+   "levels": 13,
+   "radius": [
+    3.5,
+    3.5
+   ]
+  },
+  {
+   "name": "Revive Spell",
+   "ru": "Заклинание возрождения",
+   "kind": "spells",
+   "id": 26000098,
+   "space": 2,
+   "th": 15,
+   "building": "Spell Factory",
+   "buildingLevel": 8,
+   "levels": 4
+  },
+  {
+   "name": "Ice Block Spell",
+   "ru": "Заклинание «Оледенение»",
+   "kind": "spells",
+   "id": 26000109,
+   "space": 1,
+   "th": 14,
+   "building": "Dark Spell Factory",
+   "buildingLevel": 7,
+   "levels": 5,
+   "radius": [
+    5.0,
+    5.0
+   ]
+  },
+  {
+   "name": "Totem Spell",
+   "ru": "Заклинание тотема",
+   "kind": "spells",
+   "id": 26000120,
+   "space": 1,
+   "th": 16,
+   "building": "Spell Factory",
+   "buildingLevel": 9,
+   "levels": 4,
+   "radius": [
+    6.0,
+    6.0
+   ]
+  },
+  {
+   "name": "Barbarian King",
+   "ru": "Король варваров",
+   "kind": "heroes",
+   "id": 28000000,
+   "th": 7,
+   "building": "Hero Hall",
+   "buildingLevel": 1,
+   "levels": 105,
+   "air": false,
+   "ground": true,
+   "dps": [
+    102,
+    678
+   ],
+   "hitpoints": [
+    1445,
+    12725
+   ]
+  },
+  {
+   "name": "Archer Queen",
+   "ru": "Королева лучниц",
+   "kind": "heroes",
+   "id": 28000001,
+   "th": 8,
+   "building": "Hero Hall",
+   "buildingLevel": 2,
+   "levels": 105,
+   "air": true,
+   "ground": true,
+   "dps": [
+    136,
+    795
+   ],
+   "hitpoints": [
+    580,
+    3456
+   ]
+  },
+  {
+   "name": "Grand Warden",
+   "ru": "Хранитель",
+   "kind": "heroes",
+   "id": 28000002,
+   "th": 11,
+   "building": "Hero Hall",
+   "buildingLevel": 5,
+   "levels": 80,
+   "air": true,
+   "ground": true,
+   "dps": [
+    43,
+    339
+   ],
+   "hitpoints": [
+    850,
+    2584
+   ]
+  },
+  {
+   "name": "Royal Champion",
+   "ru": "Королевский чемпион",
+   "kind": "heroes",
+   "id": 28000004,
+   "th": 13,
+   "building": "Hero Hall",
+   "buildingLevel": 7,
+   "levels": 55,
+   "air": true,
+   "ground": true,
+   "dps": [
+    340,
+    575
+   ],
+   "hitpoints": [
+    2508,
+    4298
+   ]
+  },
+  {
+   "name": "Minion Prince",
+   "ru": "Принц миньонов",
+   "kind": "heroes",
+   "id": 28000006,
+   "th": 9,
+   "building": "Hero Hall",
+   "buildingLevel": 3,
+   "levels": 95,
+   "air": true,
+   "ground": true,
+   "dps": [
+    173,
+    765
+   ],
+   "hitpoints": [
+    200,
+    4510
+   ]
+  },
+  {
+   "name": "L.A.S.S.I",
+   "ru": "Л.Э.С.С.И.",
+   "kind": "pets",
+   "id": 73000000,
+   "th": 14,
+   "building": "Pet House",
+   "buildingLevel": 1,
+   "levels": 15,
+   "air": false,
+   "ground": true,
+   "dps": [
+    150,
+    290
+   ],
+   "hitpoints": [
+    2700,
+    4100
+   ]
+  },
+  {
+   "name": "Mighty Yak",
+   "ru": "Могучий як",
+   "kind": "pets",
+   "id": 73000001,
+   "th": 14,
+   "building": "Pet House",
+   "buildingLevel": 3,
+   "levels": 15,
+   "air": false,
+   "ground": true,
+   "dps": [
+    60,
+    116
+   ],
+   "hitpoints": [
+    3750,
+    6300
+   ]
+  },
+  {
+   "name": "Electro Owl",
+   "ru": "Электросова",
+   "kind": "pets",
+   "id": 73000002,
+   "th": 14,
+   "building": "Pet House",
+   "buildingLevel": 2,
+   "levels": 15,
+   "air": true,
+   "ground": true,
+   "dps": [
+    100,
+    170
+   ],
+   "hitpoints": [
+    1600,
+    3000
+   ]
+  },
+  {
+   "name": "Unicorn",
+   "ru": "Единорог",
+   "kind": "pets",
+   "id": 73000003,
+   "th": 14,
+   "building": "Pet House",
+   "buildingLevel": 4,
+   "levels": 15,
+   "air": true,
+   "ground": true,
+   "hitpoints": [
+    1400,
+    2325
+   ]
+  },
+  {
+   "name": "Phoenix",
+   "ru": "Феникс",
+   "kind": "pets",
+   "id": 73000004,
+   "th": 15,
+   "building": "Pet House",
+   "buildingLevel": 8,
+   "levels": 10,
+   "air": true,
+   "ground": true,
+   "dps": [
+    178,
+    250
+   ],
+   "hitpoints": [
+    3120,
+    4200
+   ]
+  },
+  {
+   "name": "Poison Lizard",
+   "ru": "Ядовитый ящер",
+   "kind": "pets",
+   "id": 73000007,
+   "th": 15,
+   "building": "Pet House",
+   "buildingLevel": 7,
+   "levels": 15,
+   "air": true,
+   "ground": true,
+   "dps": [
+    181,
+    335
+   ],
+   "hitpoints": [
+    1250,
+    1950
+   ]
+  },
+  {
+   "name": "Diggy",
+   "ru": "Копатик",
+   "kind": "pets",
+   "id": 73000008,
+   "th": 15,
+   "building": "Pet House",
+   "buildingLevel": 6,
+   "levels": 10,
+   "air": false,
+   "ground": true,
+   "dps": [
+    105,
+    150
+   ],
+   "hitpoints": [
+    3650,
+    5000
+   ]
+  },
+  {
+   "name": "Frosty",
+   "ru": "Снежок",
+   "kind": "pets",
+   "id": 73000009,
+   "th": 15,
+   "building": "Pet House",
+   "buildingLevel": 5,
+   "levels": 15,
+   "air": true,
+   "ground": true,
+   "dps": [
+    94,
+    150
+   ],
+   "hitpoints": [
+    2350,
+    3800
+   ]
+  },
+  {
+   "name": "Spirit Fox",
+   "ru": "Призрачная лиса",
+   "kind": "pets",
+   "id": 73000010,
+   "th": 16,
+   "building": "Pet House",
+   "buildingLevel": 9,
+   "levels": 10,
+   "air": false,
+   "ground": true,
+   "dps": [
+    108,
+    180
+   ],
+   "hitpoints": [
+    1900,
+    2800
+   ]
+  },
+  {
+   "name": "Angry Jelly",
+   "ru": "Злая медуза",
+   "kind": "pets",
+   "id": 73000011,
+   "th": 16,
+   "building": "Pet House",
+   "buildingLevel": 10,
+   "levels": 10,
+   "air": true,
+   "ground": true,
+   "dps": [
+    112,
+    193
+   ],
+   "hitpoints": [
+    1450,
+    2125
+   ]
+  },
+  {
+   "name": "Sneezy",
+   "ru": "Чихуня",
+   "kind": "pets",
+   "id": 73000016,
+   "th": 17,
+   "building": "Pet House",
+   "buildingLevel": 11,
+   "levels": 10,
+   "air": true,
+   "ground": true,
+   "dps": [
+    270,
+    450
+   ],
+   "hitpoints": [
+    3300,
+    4650
+   ]
+  },
+  {
+   "name": "Barbarian Puppet",
+   "ru": "Кукла-варвар",
+   "kind": "equipment",
+   "id": 90000000,
+   "th": 8,
+   "building": "Blacksmith",
+   "buildingLevel": 1,
+   "hero": "Barbarian King",
+   "rarity": "Common",
+   "levels": 18
+  },
+  {
+   "name": "Rage Vial",
+   "ru": "Фиал ярости",
+   "kind": "equipment",
+   "id": 90000001,
+   "th": 8,
+   "building": "Blacksmith",
+   "buildingLevel": 1,
+   "hero": "Barbarian King",
+   "rarity": "Common",
+   "levels": 18,
+   "dps": [
+    17,
+    128
+   ]
+  },
+  {
+   "name": "Archer Puppet",
+   "ru": "Кукла-лучница",
+   "kind": "equipment",
+   "id": 90000002,
+   "th": 8,
+   "building": "Blacksmith",
+   "buildingLevel": 1,
+   "hero": "Archer Queen",
+   "rarity": "Common",
+   "levels": 18,
+   "dps": [
+    28,
+    159
+   ]
+  },
+  {
+   "name": "Invisibility Vial",
+   "ru": "Фиал невидимости",
+   "kind": "equipment",
+   "id": 90000003,
+   "th": 8,
+   "building": "Blacksmith",
+   "buildingLevel": 1,
+   "hero": "Archer Queen",
+   "rarity": "Common",
+   "levels": 18
+  },
+  {
+   "name": "Eternal Tome",
+   "ru": "Книга вечности",
+   "kind": "equipment",
+   "id": 90000004,
+   "th": 8,
+   "building": "Blacksmith",
+   "buildingLevel": 1,
+   "hero": "Grand Warden",
+   "rarity": "Common",
+   "levels": 18
+  },
+  {
+   "name": "Life Gem",
+   "ru": "Кристалл жизни",
+   "kind": "equipment",
+   "id": 90000005,
+   "th": 8,
+   "building": "Blacksmith",
+   "buildingLevel": 1,
+   "hero": "Grand Warden",
+   "rarity": "Common",
+   "levels": 18,
+   "dps": [
+    11,
+    73
+   ]
+  },
+  {
+   "name": "Seeking Shield",
+   "ru": "Щит-искатель",
+   "kind": "equipment",
+   "id": 90000006,
+   "th": 8,
+   "building": "Blacksmith",
+   "buildingLevel": 1,
+   "hero": "Royal Champion",
+   "rarity": "Common",
+   "levels": 18
+  },
+  {
+   "name": "Royal Gem",
+   "ru": "Королевский кристалл",
+   "kind": "equipment",
+   "id": 90000007,
+   "th": 8,
+   "building": "Blacksmith",
+   "buildingLevel": 1,
+   "hero": "Royal Champion",
+   "rarity": "Common",
+   "levels": 18,
+   "dps": [
+    35,
+    120
+   ]
+  },
+  {
+   "name": "Earthquake Boots",
+   "ru": "Землетрясущие ботинки",
+   "kind": "equipment",
+   "id": 90000008,
+   "th": 8,
+   "building": "Blacksmith",
+   "buildingLevel": 1,
+   "hero": "Barbarian King",
+   "rarity": "Common",
+   "levels": 18,
+   "dps": [
+    13,
+    102
+   ]
+  },
+  {
+   "name": "Hog Rider Puppet",
+   "ru": "Кукла-всадник на кабане",
+   "kind": "equipment",
+   "id": 90000009,
+   "th": 14,
+   "building": "Blacksmith",
+   "buildingLevel": 7,
+   "hero": "Royal Champion",
+   "rarity": "Common",
+   "levels": 18
+  },
+  {
+   "name": "Giant Gauntlet",
+   "ru": "Перчатка гиганта",
+   "kind": "equipment",
+   "id": 90000010,
+   "th": 8,
+   "building": "Blacksmith",
+   "buildingLevel": 1,
+   "hero": "Barbarian King",
+   "rarity": "Epic",
+   "levels": 27,
+   "dps": [
+    17,
+    160
+   ]
+  },
+  {
+   "name": "Vampstache",
+   "ru": "Вампирские усы",
+   "kind": "equipment",
+   "id": 90000011,
+   "th": 10,
+   "building": "Blacksmith",
+   "buildingLevel": 3,
+   "hero": "Barbarian King",
+   "rarity": "Common",
+   "levels": 18,
+   "dps": [
+    10,
+    120
+   ]
+  },
+  {
+   "name": "Haste Vial",
+   "ru": "Фиал спешки",
+   "kind": "equipment",
+   "id": 90000012,
+   "th": 15,
+   "building": "Blacksmith",
+   "buildingLevel": 8,
+   "hero": "Royal Champion",
+   "rarity": "Common",
+   "levels": 18,
+   "dps": [
+    20,
+    88
+   ]
+  },
+  {
+   "name": "Rocket Spear",
+   "ru": "Копье-ракета",
+   "kind": "equipment",
+   "id": 90000013,
+   "th": 8,
+   "building": "Blacksmith",
+   "buildingLevel": 1,
+   "hero": "Royal Champion",
+   "rarity": "Epic",
+   "levels": 27,
+   "dps": [
+    35,
+    168
+   ]
+  },
+  {
+   "name": "Spiky Ball",
+   "ru": "Мяч с шипами",
+   "kind": "equipment",
+   "id": 90000014,
+   "th": 8,
+   "building": "Blacksmith",
+   "buildingLevel": 1,
+   "hero": "Barbarian King",
+   "rarity": "Epic",
+   "levels": 27,
+   "dps": [
+    35,
+    222
+   ]
+  },
+  {
+   "name": "Frozen Arrow",
+   "ru": "Ледяная стрела",
+   "kind": "equipment",
+   "id": 90000015,
+   "th": 8,
+   "building": "Blacksmith",
+   "buildingLevel": 1,
+   "hero": "Archer Queen",
+   "rarity": "Epic",
+   "levels": 27,
+   "dps": [
+    35,
+    168
+   ]
+  },
+  {
+   "name": "Giant Arrow",
+   "ru": "Гигантская стрела",
+   "kind": "equipment",
+   "id": 90000017,
+   "th": 9,
+   "building": "Blacksmith",
+   "buildingLevel": 2,
+   "hero": "Archer Queen",
+   "rarity": "Common",
+   "levels": 18,
+   "dps": [
+    20,
+    132
+   ]
+  },
+  {
+   "name": "Heroic Torch",
+   "ru": "Факел героев",
+   "kind": "equipment",
+   "id": 90000019,
+   "th": 8,
+   "building": "Blacksmith",
+   "buildingLevel": 1,
+   "hero": "Grand Warden",
+   "rarity": "Epic",
+   "levels": 27,
+   "dps": [
+    10,
+    69
+   ]
+  },
+  {
+   "name": "Healer Puppet",
+   "ru": "Кукла-целительница",
+   "kind": "equipment",
+   "id": 90000020,
+   "th": 12,
+   "building": "Blacksmith",
+   "buildingLevel": 5,
+   "hero": "Archer Queen",
+   "rarity": "Common",
+   "levels": 18
+  },
+  {
+   "name": "Fireball",
+   "ru": "Огненный шар",
+   "kind": "equipment",
+   "id": 90000022,
+   "th": 8,
+   "building": "Blacksmith",
+   "buildingLevel": 1,
+   "hero": "Grand Warden",
+   "rarity": "Epic",
+   "levels": 27,
+   "dps": [
+    21,
+    101
+   ]
+  },
+  {
+   "name": "Rage Gem",
+   "ru": "Кристалл ярости",
+   "kind": "equipment",
+   "id": 90000024,
+   "th": 11,
+   "building": "Blacksmith",
+   "buildingLevel": 4,
+   "hero": "Grand Warden",
+   "rarity": "Common",
+   "levels": 18,
+   "dps": [
+    12,
+    88
+   ]
+  },
+  {
+   "name": "Snake Bracelet",
+   "ru": "Змеиный браслет",
+   "kind": "equipment",
+   "id": 90000032,
+   "th": 8,
+   "building": "Blacksmith",
+   "buildingLevel": 1,
+   "hero": "Barbarian King",
+   "rarity": "Epic",
+   "levels": 27,
+   "dps": [
+    10,
+    75
+   ]
+  },
+  {
+   "name": "Healing Tome",
+   "ru": "Книга исцеления",
+   "kind": "equipment",
+   "id": 90000034,
+   "th": 13,
+   "building": "Blacksmith",
+   "buildingLevel": 6,
+   "hero": "Grand Warden",
+   "rarity": "Common",
+   "levels": 18
+  },
+  {
+   "name": "Dark Crown",
+   "ru": "Темная корона",
+   "kind": "equipment",
+   "id": 90000035,
+   "th": 8,
+   "building": "Blacksmith",
+   "buildingLevel": 1,
+   "hero": "Minion Prince",
+   "rarity": "Epic",
+   "levels": 27
+  },
+  {
+   "name": "Magic Mirror",
+   "ru": "Волшебное зеркало",
+   "kind": "equipment",
+   "id": 90000039,
+   "th": 8,
+   "building": "Blacksmith",
+   "buildingLevel": 1,
+   "hero": "Archer Queen",
+   "rarity": "Epic",
+   "levels": 27
+  },
+  {
+   "name": "Electro Boots",
+   "ru": "Электросапоги",
+   "kind": "equipment",
+   "id": 90000040,
+   "th": 8,
+   "building": "Blacksmith",
+   "buildingLevel": 1,
+   "hero": "Royal Champion",
+   "rarity": "Epic",
+   "levels": 27
+  },
+  {
+   "name": "Lavaloon Puppet",
+   "ru": "Кукла-лавашар",
+   "kind": "equipment",
+   "id": 90000041,
+   "th": 8,
+   "building": "Blacksmith",
+   "buildingLevel": 1,
+   "hero": "Grand Warden",
+   "rarity": "Epic",
+   "levels": 27,
+   "dps": [
+    10,
+    50
+   ]
+  },
+  {
+   "name": "Henchmen Puppet",
+   "ru": "Кукольные приспешники",
+   "kind": "equipment",
+   "id": 90000042,
+   "th": 8,
+   "building": "Blacksmith",
+   "buildingLevel": 1,
+   "hero": "Minion Prince",
+   "rarity": "Common",
+   "levels": 18,
+   "dps": [
+    33,
+    188
+   ]
+  },
+  {
+   "name": "Dark Orb",
+   "ru": "Сфера тьмы",
+   "kind": "equipment",
+   "id": 90000043,
+   "th": 8,
+   "building": "Blacksmith",
+   "buildingLevel": 1,
+   "hero": "Minion Prince",
+   "rarity": "Common",
+   "levels": 18,
+   "dps": [
+    10,
+    73
+   ]
+  },
+  {
+   "name": "Metal Pants",
+   "ru": "Железные штаны",
+   "kind": "equipment",
+   "id": 90000044,
+   "th": 10,
+   "building": "Blacksmith",
+   "buildingLevel": 3,
+   "hero": "Minion Prince",
+   "rarity": "Common",
+   "levels": 18
+  },
+  {
+   "name": "Noble Iron",
+   "ru": "Королевская гантель",
+   "kind": "equipment",
+   "id": 90000047,
+   "th": 12,
+   "building": "Blacksmith",
+   "buildingLevel": 5,
+   "hero": "Minion Prince",
+   "rarity": "Common",
+   "levels": 18
+  },
+  {
+   "name": "Action Figure",
+   "ru": "Солдатик",
+   "kind": "equipment",
+   "id": 90000048,
+   "th": 8,
+   "building": "Blacksmith",
+   "buildingLevel": 1,
+   "hero": "Archer Queen",
+   "rarity": "Epic",
+   "levels": 27,
+   "dps": [
+    28,
+    135
+   ]
+  },
+  {
+   "name": "Meteor Staff",
+   "ru": "Метеоритный посох",
+   "kind": "equipment",
+   "id": 90000049,
+   "th": 8,
+   "building": "Blacksmith",
+   "buildingLevel": 1,
+   "hero": "Minion Prince",
+   "rarity": "Epic",
+   "levels": 27,
+   "dps": [
+    13,
+    125
+   ]
+  },
+  {
+   "name": "Frost Flake",
+   "ru": "Снежинка",
+   "kind": "equipment",
+   "id": 90000050,
+   "th": 8,
+   "building": "Blacksmith",
+   "buildingLevel": 1,
+   "hero": "Royal Champion",
+   "rarity": "Epic",
+   "levels": 27
+  },
+  {
+   "name": "Stick Horse",
+   "ru": "Лошадка на палке",
+   "kind": "equipment",
+   "id": 90000051,
+   "th": 8,
+   "building": "Blacksmith",
+   "buildingLevel": 1,
+   "hero": "Barbarian King",
+   "rarity": "Epic",
+   "levels": 27,
+   "dps": [
+    35,
+    222
+   ]
+  },
+  {
+   "name": "Longshot",
+   "ru": "Снайперша",
+   "kind": "guardians",
+   "id": 107000000,
+   "levels": 5,
+   "air": true,
+   "ground": true,
+   "dps": [
+    330,
+    450
+   ],
+   "hitpoints": [
+    7000,
+    11000
+   ]
+  },
+  {
+   "name": "Smasher",
+   "ru": "Крушила",
+   "kind": "guardians",
+   "id": 107000001,
+   "levels": 5,
+   "air": true,
+   "ground": true,
+   "dps": [
+    500,
+    700
+   ],
+   "hitpoints": [
+    12000,
+    16000
+   ]
+  }
+ ]
+}

@@ -189,11 +189,32 @@ async def gather_ai_context(
             question = previous["pending"] + " " + selected
     from app.game_terms import definition, normalize
     text = normalize(question)
+    from app.game_knowledge import army, card
+    loadout = await army(text, previous, backend, bindings_store if private else None, group_id, user_id)
+    if loadout:
+        answer, state = loadout
+        return AnalyticsResult(reply=answer, state=state)
     explanation = definition(text)
     if explanation:
         return AnalyticsResult(reply=explanation)
-    if any(w in text for w in ("шутку", "пошути", "анекдот", "какой армией", "как атаковать", "как работает механика")):
+    if any(w in text for w in ("шутку", "пошути", "анекдот", "как атаковать", "как работает механика")):
         return AnalyticsResult()
+    if text.startswith(("справка ", "что за ", "что такое ", "кто такой метатель")):
+        return AnalyticsResult(reply=card(text))
+    if previous.get("tags") and text.rstrip(" ?.!") in {"а по лвк", "а по кв", "почему он лучше"}:
+        text = "сравни " + " ".join(previous["tags"]).casefold() + " " + text
+    if previous.get("tags") and "за прошлый месяц" in text:
+        mode = previous.get("mode") or "war"
+        facts = await backend(f"/analytics/previous-month?mode={mode}")
+        lines = [f"Архив за {facts['month']} UTC (до 100 последних завершённых войн) · {'ЛВК' if mode == 'cwl' else 'КВ'}"]
+        for tag in previous["tags"]:
+            row = facts["players"].get(tag)
+            if row:
+                lines.append(f"{tag}: войн {row['wars']}, атаки {row['attacksUsed']}/{row['attacksPossible']}, "
+                             f"звёзд {row['stars']}.")
+            else:
+                lines.append(f"{tag}: подтверждённых участий в архиве нет.")
+        return AnalyticsResult(reply="\n".join(lines), state=previous)
     intent = topic(text)
     if "лвк" in text and ("прошл" in text or "текущ" in text) and "зв" in text:
         intent = "season"

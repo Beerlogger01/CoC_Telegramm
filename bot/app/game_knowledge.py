@@ -1,0 +1,108 @@
+"""Small offline Home Village index and checked army recipes."""
+import asyncio
+import json
+import re
+from pathlib import Path
+from urllib.parse import quote
+
+CATALOG = json.loads((Path(__file__).parent / "data/game.json").read_text())
+ITEMS = {item["name"]: item for item in CATALOG["items"]}
+# Minimum TH, troop/spell capacity required, lineup and deployment notes.
+RECIPES = (
+    (16, 320, 11, {"Thrower": 10, "Root Rider": 4, "Healer": 4, "Wizard": 4, "Wall Breaker": 4},
+     {"Rage Spell": 4, "Freeze Spell": 3},
+     "Расчисти края магами. Всадниц отправь к стене, за ними метателей и целительниц. Ярость оставь на вход в центр."),
+    (16, 320, 11, {"Thrower": 12, "Yeti": 4, "Healer": 4}, {"Rage Spell": 3, "Freeze Spell": 5},
+     "Йети принимают первый огонь. Сначала расчисти фланги героями, затем выпускай метателей за йети. Заморозку береги для участка под перекрёстным огнём."),
+    (10, 240, 9, {"Bowler": 16, "Witch": 8, "Golem": 1, "Wizard": 4, "Wall Breaker": 1},
+     {"Rage Spell": 2, "Jump Spell": 2, "Freeze Spell": 1},
+     "Ведьм поставь по краям, голема и вышибал направь в центр. Прыжком свяжи отсеки, пока голем держит огонь."),
+    (7, 200, 6, {"Dragon": 10}, {"Rage Spell": 3},
+     "Двумя драконами зачисти края. Основную группу выпускай между ними со стороны ближайшей ПВО."),
+    (9, 220, 9, {"Dragon": 9, "Balloon": 8}, {"Rage Spell": 3, "Freeze Spell": 3},
+     "Драконами сними крайние постройки. Шары отправь за ними, когда оборона уже занята драконами."),
+)
+FAMILIES = {"метател": "Thrower", "thrower": "Thrower", "вышибал": "Bowler", "боулер": "Bowler",
+            "дракон": "Dragon", "dragon": "Dragon", "йети": "Yeti", "ведьм": "Witch"}
+
+
+def card(text):
+    for row in sorted(CATALOG["items"], key=lambda item: -len(item["ru"])):
+        if not any(re.search(r"(?<!\w)" + re.escape(row[k].casefold()) + r"(?!\w)", text) for k in ("name", "ru")):
+            continue
+        lines = [f"{row['ru']} · {row['name']}"]
+        if "space" in row:
+            lines.append(f"Мест: {row['space']}.")
+        if "th" in row:
+            lines.append(f"Открывается с TH{row['th']} при {row['building']} ур. {row['buildingLevel']}.")
+        if hero := row.get("hero"):
+            lines.append("Снаряжение героя: " + ITEMS.get(hero, {}).get("ru", hero) + ".")
+        if row.get("kind") == "troops" and row.get("name") != "Healer":
+            targets = [title for key, title in (("air", "воздух"), ("ground", "земля")) if row.get(key)]
+            if targets:
+                lines.append("Цели: " + ", ".join(targets) + ".")
+        if row.get("levels"):
+            lines.append(f"Уровней в справочнике: {row['levels']}.")
+        for key, label in (("hitpoints", "Здоровье"), ("dps", "Урон в секунду")):
+            if key in row:
+                first, last = row[key]
+                lines.append(f"{label} на первом и последнем уровне: {first} → {last}.")
+        return " ".join(lines)
+    return "Такой объект в локальном справочнике не найден."
+
+
+def army_text(recipe):
+    th, capacity, spell_capacity, troops, spells, tactics = recipe
+    parts, fragments = [], []
+    for group, units, limit, offset in (("u", troops, capacity, 4000000), ("s", spells, spell_capacity, 26000000)):
+        used = sum(ITEMS[n]["space"] * count for n, count in units.items())
+        if used > limit or any(ITEMS[n]["th"] > th for n in units):
+            raise ValueError("Army exceeds its declared requirements")
+        parts.append(", ".join(f"{count} × {ITEMS[n]['ru']}" for n, count in units.items()) + f" ({used} мест)")
+        fragments.append(group + "-".join(f"{count}x{ITEMS[n]['id'] - offset}" for n, count in units.items()))
+    return "\n".join(parts + [tactics, "https://link.clashofclans.com/en?action=CopyArmy&army=" + "".join(fragments)])
+
+
+async def army(text, previous, backend, bindings, group, user):
+    old = previous.get("army", {})
+    follow = bool(old and any(s in text for s in ("друг", "втор", "аккаунт", "тх", "th", "основн")))
+    composition = any(word in text for word in ("состав", "войска", "пачку", "чем атаковать", "чем зайти"))
+    wants_loadout = composition and any(word in text for word in
+        ("метател", "вышибал", "подбери", "посоветуй", "на атаку", "th", "тх"))
+    if not (follow or wants_loadout or re.search(r"\b(?:арми\w*|микс\w*|сетап\w*|состав для атаки)\b", text)):
+        return None
+    explicit = re.search(r"(?:тх|th|ратуш\w*)\s*(\d{1,2})", text)
+    account = 1 if "втор" in text else old.get("account", 0) if follow and "основн" not in text else 0
+    family = next((name for stem, name in FAMILIES.items() if stem in text), old.get("family") if follow else None)
+    state = {"family": family, "account": account}
+    if not family and re.search(r"\b(?:с|из|через|на)\s+(?!тх|th|ратуш|войн|кв|лвк|атак)[а-яa-z]", text):
+        return "Такого проверенного варианта пока нет. Есть составы с метателями, вышибалами и драконами.", {"army": state}
+    th = int(explicit[1]) if explicit else old.get("th") if follow and account == old.get("account") else None
+    availability = None
+    label = ""
+    if not explicit:
+        links = await asyncio.to_thread(bindings.get_user_accounts, group, user) if bindings else []
+        links = [link for link in links if link.token_verified]
+        if len(links) > account:
+            profile = await backend("/player/" + quote(links[account].coc_player_tag, safe=""))
+            th = profile.get("townHallLevel")
+            label = str(profile.get("name") or links[account].coc_player_tag) + " · "
+            if "troops" in profile and "spells" in profile:
+                availability = {r["name"] for key in ("troops", "spells") for r in profile[key]
+                                if r.get("village", "home") == "home" and r.get("level", 0) > 0}
+        elif account and th is None:
+            return "Второго подтверждённого аккаунта нет. Укажи TH вручную.", {"army": state}
+    if not th:
+        return "Для какой ратуши собрать армию? Напиши, например, TH16.", {"army": state}
+    state["th"] = th
+    choices = [r for r in RECIPES if th >= r[0] and (not family or family in r[3])
+               and (availability is None or set(r[3]) | set(r[4]) <= availability)]
+    if not choices:
+        return f"Для TH{th} и этих войск у меня нет проверенного состава.", {"army": state}
+    index = (old.get("index", -1) + 1) % len(choices) if follow else 0
+    state["index"] = index
+    note = "Для этой заявки есть один вариант. " if follow and len(choices) == 1 else ""
+    if th > CATALOG["maxTH"]:
+        note += f"Справочник до TH{CATALOG['maxTH']}. Использую состав предыдущей ратуши. "
+    return (f"{label}TH{th}. {note}Проверь вместимость своих лагерей и фабрик.\n"
+            + army_text(choices[index])), {"army": state}

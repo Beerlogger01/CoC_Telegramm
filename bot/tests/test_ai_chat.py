@@ -480,10 +480,12 @@ def test_general_army_advice_and_joke_reach_chat(monkeypatch, tmp_path):
         await h.initialize()
         try:
             await start(h)
-            for question in ("Какой армией лучше атаковать TH19?", "Расскажи жёсткую шутку про неудачный трипл"):
-                await h.text(question)
-                await drain(h)
-                assert "трипл уже пишет завещание" in h.sends()[-1]["text"]
+            await h.text("Какой армией лучше атаковать TH19?")
+            await drain(h)
+            assert "CopyArmy" in h.sends()[-1]["text"]
+            await h.text("Расскажи жёсткую шутку про неудачный трипл")
+            await drain(h)
+            assert "трипл уже пишет завещание" in h.sends()[-1]["text"]
         finally:
             await h.shutdown()
     asyncio.run(scenario())
@@ -515,5 +517,29 @@ def test_comparison_uses_selected_explanation_or_verified_fallback(monkeypatch, 
                     assert "впереди LEX" in answer
             assert not h.app.bot_data["ai"].sessions
         finally:
+            await h.shutdown()
+    asyncio.run(scenario())
+
+
+def test_slow_reply_removes_progress_and_retires_old_keyboard(monkeypatch, tmp_path):
+    async def scenario():
+        release = asyncio.Event()
+        async def handler(request):
+            await release.wait()
+            return completion("Ответ на вопрос")
+        h = configured_harness(monkeypatch, tmp_path, handler)
+        await h.initialize()
+        try:
+            await start(h)
+            await h.text("Привет")
+            await asyncio.sleep(1.7)
+            assert "Анализирую" in h.sends()[-1]["text"]
+            release.set()
+            await drain(h)
+            assert h.sends()[-1]["text"] == "Ответ на вопрос"
+            assert any(n == "deleteMessage" for n, _ in h.request.calls)
+            assert any(n == "editMessageReplyMarkup" for n, _ in h.request.calls)
+        finally:
+            release.set()
             await h.shutdown()
     asyncio.run(scenario())

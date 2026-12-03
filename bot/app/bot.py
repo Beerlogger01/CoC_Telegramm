@@ -219,6 +219,8 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         "/donate — пожертвования сезона\n"
         "/hall — зал славы клана\n"
         "/cwl — 7 войн ЛВК и место по звёздам\n"
+        "/army TH16 метатели — состав и ссылка копирования\n"
+        "/guide метатель — игровой справочник\n"
         "/cwlplan — соперники, составы и ротация ЛВК\n"
         "/rating [war|cwl] — рейтинг всего клана\n"
         "/ready — готовность каждого аккаунта к конкретной войне\n"
@@ -2212,6 +2214,27 @@ async def widget_mode(update, context):
     await menu(update, context)
 
 
+async def game_reference(update, context):
+    from app.game_knowledge import card
+    name = " ".join(context.args).casefold()
+    await update.effective_message.reply_text(card(name) if name else "Укажи название, например /guide метатель.",
+                                              parse_mode=None)
+
+
+async def army_command(update, context):
+    from app.game_knowledge import army
+    private = update.effective_chat.type == "private"
+    try:
+        async with asyncio.timeout(12):
+            answer, state = await army("армия " + " ".join(context.args).casefold(), context.user_data.get("army_command", {}),
+                                   fetch_for_operations, context.application.bot_data["storage"] if private else None,
+                                   settings.clan_group_id or 0, update.effective_user.id)
+        context.user_data["army_command"] = state
+    except (httpx.HTTPError, RuntimeError, TimeoutError):
+        answer = "Профиль недоступен. Укажи ратушу вручную, например /army TH16 метатели."
+    await update.effective_message.reply_text(answer, parse_mode=None)
+
+
 def register_handlers(application):
     """The same complete route registry is used in production and offline UI checks."""
     planner = CwlPlanner(application.bot_data["storage"].db_path, send_or_edit_message, verified_leader, normalize_tag)
@@ -2239,6 +2262,8 @@ def register_handlers(application):
     application.add_handler(CommandHandler("war", war))
     application.add_handler(CommandHandler("nextwar", next_war_analysis))
     application.add_handler(CommandHandler("cwl", cwl))
+    application.add_handler(CommandHandler("guide", game_reference))
+    application.add_handler(CommandHandler("army", army_command))
     application.add_handler(CommandHandler(["cwlplan", "strategy"], planner.command))
     application.add_handler(CommandHandler("cwlfix", planner.fix))
     application.add_handler(CommandHandler("cwlready", planner.ready))

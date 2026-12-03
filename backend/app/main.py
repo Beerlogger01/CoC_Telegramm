@@ -625,3 +625,23 @@ async def archived_season_stars(season: str, tag: str, request: Request):
         raise HTTPException(422, "Invalid player tag") from exc
     return await asyncio.to_thread(request.app.state.history.cwl.observed_stars,
                                   normalize_tag(settings.coc_clan_tag), season, player)
+
+
+@app.get("/analytics/previous-month")
+async def previous_month(request: Request, mode: str = "war"):
+    from datetime import datetime, timedelta, timezone
+    from app.war_history import summarize_wars
+
+    if mode not in {"war", "cwl"}:
+        raise HTTPException(422, "Unsupported mode")
+    first = datetime.now(timezone.utc).date().replace(day=1)
+    month = (first - timedelta(days=1)).strftime("%Y%m")
+    clan = normalize_tag(settings.coc_clan_tag)
+    def report():
+        # Bound disk reads and explicitly identify the archive window for callers.
+        archive = completed_for_clan(request.app.state.history.completed(100), clan)
+        wars = [w for w in archive if str(w.get("endTime", "")).startswith(month)
+                and (w.get("_warKind") or ("cwl" if w.get("_warTag") else "unknown")) == mode]
+        return {"month": month[:4] + "-" + month[4:], "archiveLimit": 100,
+                "players": summarize_wars(wars, clan)}
+    return await asyncio.to_thread(report)
