@@ -209,6 +209,10 @@ class PollController:
         draft = context.user_data.get("poll_draft")
         if not draft or not update.message:
             return
+        if not await self.has_access(update, context):
+            cancel_input_modes(context)
+            await self.send(update, "Доступ к созданию голосования больше не подтверждён.")
+            return
         text = (update.message.text or "").strip()
         try:
             if draft["stage"] == "question":

@@ -277,7 +277,7 @@ class Harness:
         self.polls = PollController(
             PollStore(self.db),
             GROUP,
-            handlers.has_captain_access,
+            handlers.has_operations_access,
             handlers.send_or_edit_message,
         )
         self.ops = Operations(
@@ -285,7 +285,7 @@ class Harness:
             self.storage,
             "#PPP",
             GROUP,
-            handlers.has_captain_access,
+            handlers.has_operations_access,
             handlers.send_or_edit_message,
             handlers.fetch_for_operations,
         )

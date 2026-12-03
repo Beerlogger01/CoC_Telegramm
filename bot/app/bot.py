@@ -169,6 +169,12 @@ def ensure_private_chat(update: Update) -> bool:
     return chat is not None and chat.type == ChatType.PRIVATE
 
 
+def personal_or_clan_chat(update: Update) -> bool:
+    return ensure_private_chat(update) or (
+        ensure_group_chat(update) and update.effective_chat.id == settings.clan_group_id
+    )
+
+
 def format_settings_report() -> str:
     lines = [
         "Bot settings snapshot:",
@@ -222,11 +228,14 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         "/army TH16 метатели — состав и ссылка копирования\n"
         "/guide метатель — игровой справочник\n"
         "/cwlplan — соперники, составы и ротация ЛВК\n"
+        "/cwlentry — предварительная заявка будущего сезона\n"
+        "/cwlready 2 #ТЕГ ready — готовность к раунду\n"
+        "/cwlfix 2 #ТЕГ required — решение руководства\n"
         "/rating [war|cwl] — рейтинг всего клана\n"
         "/ready — готовность каждого аккаунта к конкретной войне\n"
         "/lineup — сохранённые капитаном составы\n"
         "/history — история и разбор атак\n"
-        "/poll — создать голосование (для руководства, в личке)\n"
+        "/poll — создать голосование (для руководства, также в группе)\n"
         "/nextwar war 30 — состав КВ 30 × 30\n"
         "/progress — развитие любого своего аккаунта\n"
         "/captain — отчёт для руководства клана\n"
@@ -245,7 +254,9 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         "/unbind confirm — отвязать все аккаунты\n"
         "/chatid — ID группы (для администратора)\n\n"
         "Личность игрока подтверждается игровым API Token; его нельзя "
-        "путать с ключом разработчика."
+        "путать с ключом разработчика. Токены вводятся только в личке. "
+        "Свой профиль и развитие можно открыть в группе, но их увидят все участники. "
+        "Закрытые отчёты руководства отправляются лично."
     )
     ai = context.application.bot_data.get("ai")
     if ai and ai.allows(update):
@@ -344,7 +355,10 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
                 reply_markup=bind_keyboard(),
             )
             return
-        # Group chat
+        # The configured clan group opens the same dashboard.
+        if personal_or_clan_chat(update):
+            await menu(update, context)
+            return
         await send_or_edit_message(update,
             f"🎮 Привет! Напиши мне в личку (@{context.bot.username}), чтобы привязать игровой аккаунт."
         )
@@ -374,10 +388,20 @@ async def has_operations_access(update, context):
 async def staff(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """CoC-leadership-only actions, based on ANY of the owner's verified alts."""
     if ensure_group_chat(update) and await has_operations_access(update, context):
-        await send_or_edit_message(update, "Штаб руководства · действия в группе",
+        await send_or_edit_message(update, "🛡️ <b>Кабинет руководства CoC</b>\n"
+            "Рекомендации и закрытые отчёты можно запросить из группы; содержимое отправляется лично. "
+            "Решения о киках, повышениях и бонусах принимаются в игре.\n\n"
+            "/setweight war quality 40 · /lastseen #ТЕГ 3 · /adminunlink #ТЕГ",
             reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("Состав и готовность", callback_data="menu_ops")],
                [InlineKeyboardButton("Планировщик ЛВК", callback_data="cwplan:team:0:0")],
-               [InlineKeyboardButton("Голосования", callback_data="menu_polls")]]))
+               [InlineKeyboardButton("⚔️ Состав КВ", callback_data="menu_nextwar"),
+                InlineKeyboardButton("⚖️ Веса", callback_data="menu_weights")],
+               [InlineKeyboardButton("📈 Повышения", callback_data="staff:promotion"),
+                InlineKeyboardButton("⚠️ Кики и дисциплина", callback_data="staff:kick")],
+               [InlineKeyboardButton("🎖 Бонусы ЛВК", callback_data="staff:bonus"),
+                InlineKeyboardButton("📊 Отчёт", callback_data="menu_captain")],
+               [InlineKeyboardButton("Голосования", callback_data="menu_polls")],
+               [InlineKeyboardButton("🏠 Штаб", callback_data="menu_home")]]))
         return
     if not await has_captain_access(update, context):
         await send_or_edit_message(update, "🛡️ Нужен подтверждённый аккаунт главы или соруководителя CoC. Для проверки используй /bind #ТЕГ.")
@@ -387,7 +411,7 @@ async def staff(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
          InlineKeyboardButton("🏆 ЛВК · раунды", callback_data="menu_cwl")],
         [InlineKeyboardButton("🏆 Планировщик ЛВК", callback_data="cwplan:team:0:0")],
         [InlineKeyboardButton("📈 Повышения", callback_data="staff:promotion"),
-         InlineKeyboardButton("⚠️ Дисциплина", callback_data="staff:kick")],
+         InlineKeyboardButton("⚠️ Кики и дисциплина", callback_data="staff:kick")],
         [InlineKeyboardButton("🎖 Бонусы CWL", callback_data="staff:bonus"),
          InlineKeyboardButton("📊 Отчёт", callback_data="menu_captain")],
         [InlineKeyboardButton("⚖️ Веса", callback_data="menu_weights"),
@@ -412,10 +436,30 @@ async def staff_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     if not update.callback_query:
         return
     await acknowledge(update)
-    if not await has_captain_access(update, context):
+    if not await has_operations_access(update, context):
         await send_or_edit_message(update, "Недостаточно прав CoC.")
         return
     stage = (callback_data(update) or "staff:kick").split(":")[1]
+    if stage not in {"promotion", "kick", "bonus"}:
+        return
+    if not ensure_private_chat(update):
+        try:
+            mode = "cwl" if stage == "bonus" else "war"
+            data = await fetch_for_operations("/next-war", {"mode": mode})
+            if not await has_operations_access(update, context):
+                await send_or_edit_message(update, "Недостаточно прав CoC.")
+                return
+            await context.bot.send_message(update.effective_user.id, lineup_message(data, stage),
+                                           parse_mode=ParseMode.HTML)
+            await send_or_edit_message(update, "Рекомендации отправлены в личку. Полный список доступен через /staff.",
+                                       reply_markup=back_buttons("menu_staff"))
+        except TelegramError:
+            await send_or_edit_message(update, "Открой личку с ботом через /start и повтори запрос.",
+                                       reply_markup=back_buttons("menu_staff"))
+        except httpx.HTTPError:
+            await send_or_edit_message(update, "Не удалось получить рекомендации.",
+                                       reply_markup=back_buttons("menu_staff"))
+        return
     mode = "cwl" if stage == "bonus" else context.user_data.get("lineup_mode", "war")
     data = context.user_data.get("lineup_snapshot")
     if stage == "bonus" or not data or data.get("mode") != mode:
@@ -464,7 +508,9 @@ async def menu(update: Update, context: ContextTypes.DEFAULT_TYPE, *, use_widget
     name = html.escape(settings.coc_clan_tag or "Troublemakers")
     greeting = html.escape(update.effective_user.first_name or "Игрок")
     text = f"🏰 <b>Штаб клана</b>\n{name}\n\nПривет, {greeting}!\n👤 Основной аккаунт: <code>{who}</code>\nВыбери раздел:"
-    captain = await has_operations_access(update, context) if binding else False
+    captain = await has_operations_access(update, context)
+    if binding and not captain and personal_or_clan_chat(update):
+        text += "\n\nРуководство: если у тебя есть звание главы/соруководителя, проверь подтверждение аккаунта через /staff."
     ai = context.application.bot_data.get("ai")
     await send_or_edit_message(update, text, parse_mode=ParseMode.HTML,
                                reply_markup=main_menu_keyboard(captain=captain, ai=bool(ai and ai.allows(update))))
@@ -874,7 +920,7 @@ async def process_binding(
 
 
 async def unbind(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    if not update.message or not update.effective_user or not ensure_private_chat(update):
+    if not update.message or not update.effective_user or not personal_or_clan_chat(update):
         return
     if not context.args or context.args[0].lower() != "confirm":
         await send_or_edit_message(update,
@@ -893,8 +939,8 @@ async def mytag(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not update.message or not update.effective_user:
         return
     try:
-        if not ensure_private_chat(update):
-            await send_or_edit_message(update, "Открой /mytag в личке бота.")
+        if not personal_or_clan_chat(update):
+            await send_or_edit_message(update, "Открой /mytag в группе клана или личке бота.")
             return
         storage: BindingsStorage = context.application.bot_data["storage"]
         binding = storage.get_binding(settings.clan_group_id or 0, update.effective_user.id)
@@ -943,8 +989,8 @@ async def accounts(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """A single overview is used by /accounts, /profile and 'Мой профиль'."""
     if not update.effective_user:
         return
-    if not ensure_private_chat(update):
-        await send_or_edit_message(update, "Для смены своего основного аккаунта здесь: /primary #ТЕГ. Список привязок доступен в личном чате с ботом.")
+    if not personal_or_clan_chat(update):
+        await send_or_edit_message(update, "Открой свои аккаунты в группе клана или личке бота.")
         return
     profiles = await _load_owned_profiles(update, context)
     if not profiles:
@@ -964,13 +1010,15 @@ async def accounts(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         access_text = "Игрок клана"
     elif not any(p.get("unavailable") for p in profiles):
         access_text = "Аккаунты отсутствуют в клане; применяется период подтверждения"
-    if access:
+    if access and ensure_private_chat(update):
         import time as access_time
         with access.policy.connect() as db:
             guest = db.execute("SELECT expires FROM access_guests WHERE group_id=? AND user_id=?", (settings.clan_group_id, update.effective_user.id)).fetchone()
         if guest and (guest[0] is None or guest[0] > access_time.time()):
             access_text = "Подтверждённый гость"
-    await send_or_edit_message(update, profile_text(profiles, primary, page) + "\nДоступ к группе: " + access_text,
+    suffix = ("\nДоступ к группе: " + access_text if ensure_private_chat(update) else
+              "\nПубличный игровой профиль · виден участникам группы.")
+    await send_or_edit_message(update, profile_text(profiles, primary, page) + suffix,
                                parse_mode=ParseMode.HTML,
                                reply_markup=profile_keyboard(profiles, page))
 
@@ -978,7 +1026,7 @@ async def accounts(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 async def account_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Only verified account owner can inspect, switch or delete an account."""
     query = update.callback_query
-    if not query or not ensure_private_chat(update) or not update.effective_user:
+    if not query or not personal_or_clan_chat(update) or not update.effective_user:
         return
     await acknowledge(update)
     _, action, value, *extra = (callback_data(update) or "").split(":")
@@ -1053,7 +1101,7 @@ async def primary_account(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
 
 
 async def unlink(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    if not update.message or not update.effective_user or not ensure_private_chat(update):
+    if not update.message or not update.effective_user or not personal_or_clan_chat(update):
         return
     if len(context.args) != 1:
         await send_or_edit_message(update, "Используй /unlink #ТЕГ. Удаляется только одна привязка.")
@@ -1074,9 +1122,9 @@ async def unlink(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 async def admin_unlink(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """A verified leader or co-leader can release one account without kicking anyone."""
-    if not update.message or not update.effective_user or not ensure_private_chat(update):
+    if not update.message or not update.effective_user or not personal_or_clan_chat(update):
         return
-    if not await has_captain_access(update, context):
+    if not await has_operations_access(update, context):
         await send_or_edit_message(update, "Только лидер или соруководитель клана.")
         return
     if len(context.args) != 1:
@@ -1122,9 +1170,9 @@ async def weights(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 
 async def set_weight(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    if not update.message or not update.effective_user or not ensure_private_chat(update):
+    if not update.message or not update.effective_user or not personal_or_clan_chat(update):
         return
-    if not await has_captain_access(update, context):
+    if not await has_operations_access(update, context):
         await send_or_edit_message(update, "Настраивать веса может только лидер или соруководитель CoC.")
         return
     if len(context.args) != 3:
@@ -1157,9 +1205,9 @@ async def set_weight(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
 
 async def last_seen_report(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Manual observation from in-game leader list, NEVER an inferred API last-online."""
-    if not update.message or not update.effective_user or not ensure_private_chat(update):
+    if not update.message or not update.effective_user or not personal_or_clan_chat(update):
         return
-    if not await has_captain_access(update, context):
+    if not await has_operations_access(update, context):
         await send_or_edit_message(update, "Ручное время входа может указывать только руководство.")
         return
     if len(context.args) != 2:
@@ -1897,7 +1945,7 @@ async def clubhouse_reply_handler(update: Update, context: ContextTypes.DEFAULT_
 
 async def show_owned_progress(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Render selected alt and interval, using independent persisted tag history."""
-    if not update.effective_user or not ensure_private_chat(update):
+    if not update.effective_user or not personal_or_clan_chat(update):
         return
     profiles = context.user_data.get("own_profiles") or await _load_owned_profiles(update, context)
     if not profiles:
@@ -1943,7 +1991,7 @@ async def progress(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 
 async def growth_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    if not update.callback_query or not ensure_private_chat(update):
+    if not update.callback_query or not personal_or_clan_chat(update):
         return
     await acknowledge(update)
     _,kind,value = callback_data(update).split(":")

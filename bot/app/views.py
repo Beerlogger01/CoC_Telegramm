@@ -37,7 +37,7 @@ def home_keyboard(captain=False, *, ai=False):
         ],
     ]
     if captain:
-        rows.append([B("🛡️ Руководство", callback_data="menu_staff")])
+        rows.append([B("🛡️ Руководство · кики, повышения, бонусы", callback_data="menu_staff")])
     help_row = [B("❓ Помощь", callback_data="menu_help")]
     if ai:
         help_row.insert(0, B("🤖 AI", callback_data="menu_ai"))
