@@ -199,6 +199,10 @@ async def gather_ai_context(
         return AnalyticsResult(reply=explanation)
     if any(w in text for w in ("шутку", "пошути", "анекдот", "как атаковать", "как работает механика")):
         return AnalyticsResult()
+    if text.startswith(("как работает ", "как играть через ", "зачем нужен ")):
+        reference = card(text)
+        if reference != "Такой объект в локальном справочнике не найден.":
+            return AnalyticsResult(reply=reference)
     if text.startswith(("справка ", "что за ", "что такое ", "кто такой метатель")):
         return AnalyticsResult(reply=card(text))
     if previous.get("tags") and text.rstrip(" ?.!") in {"а по лвк", "а по кв", "почему он лучше"}:

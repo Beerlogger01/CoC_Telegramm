@@ -88,3 +88,22 @@ def test_three_observed_losses_exclude_wins_and_ties_before_limit():
     history = SimpleNamespace(completed=lambda n: [war(13, 30), war(12, 70), war(12, 69), war(11, 80)])
     report = battle_observations(history, "#CLAN", losses=True)
     assert [r["clan"]["stars"] for r in report["recent"]] == [12, 11]
+
+
+def test_previous_calendar_month_filters_mode_and_completion_date(monkeypatch):
+    import asyncio
+    from datetime import datetime, timedelta, timezone
+    from app.main import previous_month, settings
+    monkeypatch.setattr(settings, "coc_clan_tag", "#PPP")
+    first = datetime.now(timezone.utc).date().replace(day=1)
+    day = first - timedelta(days=1)
+    def war(mode, end):
+        return {"_warKind": mode, "state": "warEnded", "endTime": end.strftime("%Y%m%dT120000.000Z"),
+                "clan": {"tag": "#PPP", "members": [{"tag": "#YYY", "attacks": [{"stars": 2}]}]},
+                "opponent": {"tag": "#QQQ"}}
+    wars = [war("war", day), war("cwl", day), war("war", first)]
+    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(history=SimpleNamespace(completed=lambda n: wars))))
+    report = asyncio.run(previous_month(request, "war"))
+    assert report["month"] == day.strftime("%Y-%m")
+    assert report["players"]["#YYY"]["wars"] == 1
+    assert report["players"]["#YYY"]["stars"] == 2

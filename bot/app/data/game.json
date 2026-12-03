@@ -1,16 +1,16 @@
 {
- "revision": "ec07b5ab8164521ae5dc60a5186cbbbf9e2dbced",
- "maxTH": 18,
+ "revision": "996a639ec887560bead815f76bc3942d1c931930",
+ "maxTH": 19,
  "items": [
   {
    "name": "Army Camp",
    "ru": "Военный лагерь",
    "kind": "buildings",
    "id": 1000000,
-   "levels": 13,
+   "levels": 14,
    "hitpoints": [
     100,
-    900
+    950
    ]
   },
   {
@@ -18,10 +18,10 @@
    "ru": "Ратуша",
    "kind": "buildings",
    "id": 1000001,
-   "levels": 18,
+   "levels": 19,
    "hitpoints": [
     400,
-    10800
+    11200
    ]
   },
   {
@@ -29,10 +29,10 @@
    "ru": "Сборщик эликсира",
    "kind": "buildings",
    "id": 1000002,
-   "levels": 17,
+   "levels": 18,
    "hitpoints": [
     75,
-    1400
+    1450
    ]
   },
   {
@@ -40,10 +40,10 @@
    "ru": "Хранилище эликсира",
    "kind": "buildings",
    "id": 1000003,
-   "levels": 19,
+   "levels": 20,
    "hitpoints": [
     150,
-    4300
+    4400
    ]
   },
   {
@@ -51,10 +51,10 @@
    "ru": "Золотая шахта",
    "kind": "buildings",
    "id": 1000004,
-   "levels": 17,
+   "levels": 18,
    "hitpoints": [
     75,
-    1400
+    1450
    ]
   },
   {
@@ -62,10 +62,10 @@
    "ru": "Хранилище золота",
    "kind": "buildings",
    "id": 1000005,
-   "levels": 19,
+   "levels": 20,
    "hitpoints": [
     150,
-    4300
+    4400
    ]
   },
   {
@@ -84,10 +84,10 @@
    "ru": "Лаборатория",
    "kind": "buildings",
    "id": 1000007,
-   "levels": 16,
+   "levels": 17,
    "hitpoints": [
     500,
-    1500
+    1550
    ]
   },
   {
@@ -96,6 +96,8 @@
    "kind": "buildings",
    "id": 1000008,
    "levels": 21,
+   "air": false,
+   "ground": true,
    "dps": [
     7,
     160
@@ -111,6 +113,8 @@
    "kind": "buildings",
    "id": 1000009,
    "levels": 21,
+   "air": true,
+   "ground": true,
    "dps": [
     11,
     145
@@ -125,10 +129,10 @@
    "ru": "Стена",
    "kind": "buildings",
    "id": 1000010,
-   "levels": 19,
+   "levels": 20,
    "hitpoints": [
     100,
-    14000
+    15000
    ]
   },
   {
@@ -137,6 +141,8 @@
    "kind": "buildings",
    "id": 1000011,
    "levels": 17,
+   "air": true,
+   "ground": true,
    "dps": [
     11,
     110
@@ -151,14 +157,16 @@
    "ru": "Воздушная оборона",
    "kind": "buildings",
    "id": 1000012,
-   "levels": 16,
+   "levels": 17,
+   "air": true,
+   "ground": false,
    "dps": [
     80,
-    700
+    790
    ],
    "hitpoints": [
     800,
-    2000
+    2150
    ]
   },
   {
@@ -166,14 +174,16 @@
    "ru": "Мортира",
    "kind": "buildings",
    "id": 1000013,
-   "levels": 17,
+   "levels": 18,
+   "air": false,
+   "ground": true,
    "dps": [
     4,
-    66
+    72
    ],
    "hitpoints": [
     400,
-    2450
+    2550
    ]
   },
   {
@@ -181,10 +191,10 @@
    "ru": "Крепость клана",
    "kind": "buildings",
    "id": 1000014,
-   "levels": 14,
+   "levels": 15,
    "hitpoints": [
     600,
-    6000
+    6200
    ]
   },
   {
@@ -192,14 +202,14 @@
    "ru": "Хижина строителя",
    "kind": "buildings",
    "id": 1000015,
-   "levels": 7,
+   "levels": 9,
    "dps": [
     0,
-    165
+    195
    ],
    "hitpoints": [
     250,
-    2000
+    2200
    ]
   },
   {
@@ -207,14 +217,16 @@
    "ru": "Потайная тесла",
    "kind": "buildings",
    "id": 1000019,
-   "levels": 16,
+   "levels": 18,
+   "air": true,
+   "ground": true,
    "dps": [
     34,
-    180
+    210
    ],
    "hitpoints": [
     600,
-    1650
+    1950
    ]
   },
   {
@@ -222,10 +234,10 @@
    "ru": "Фабрика заклинаний",
    "kind": "buildings",
    "id": 1000020,
-   "levels": 9,
+   "levels": 10,
    "hitpoints": [
     425,
-    1150
+    1220
    ]
   },
   {
@@ -233,14 +245,16 @@
    "ru": "Арбалет",
    "kind": "buildings",
    "id": 1000021,
-   "levels": 12,
+   "levels": 14,
+   "air": false,
+   "ground": true,
    "dps": [
     60,
-    235
+    270
    ],
    "hitpoints": [
     1500,
-    4800
+    5450
    ]
   },
   {
@@ -248,10 +262,10 @@
    "ru": "Скважина черного эликсира",
    "kind": "buildings",
    "id": 1000023,
-   "levels": 11,
+   "levels": 12,
    "hitpoints": [
     800,
-    1600
+    1650
    ]
   },
   {
@@ -259,10 +273,10 @@
    "ru": "Хранилище черного эликсира",
    "kind": "buildings",
    "id": 1000024,
-   "levels": 13,
+   "levels": 14,
    "hitpoints": [
     2000,
-    4800
+    4900
    ]
   },
   {
@@ -270,10 +284,10 @@
    "ru": "Темная казарма",
    "kind": "buildings",
    "id": 1000026,
-   "levels": 12,
+   "levels": 13,
    "hitpoints": [
     500,
-    1050
+    1100
    ]
   },
   {
@@ -281,14 +295,16 @@
    "ru": "Адская башня",
    "kind": "buildings",
    "id": 1000027,
-   "levels": 11,
+   "levels": 12,
+   "air": true,
+   "ground": true,
    "dps": [
     30,
-    140
+    155
    ],
    "hitpoints": [
     1500,
-    4800
+    5100
    ]
   },
   {
@@ -297,6 +313,8 @@
    "kind": "buildings",
    "id": 1000028,
    "levels": 7,
+   "air": true,
+   "ground": false,
    "hitpoints": [
     750,
     1050
@@ -307,10 +325,10 @@
    "ru": "Фабрика темных заклинаний",
    "kind": "buildings",
    "id": 1000029,
-   "levels": 7,
+   "levels": 8,
    "hitpoints": [
     600,
-    1010
+    1070
    ]
   },
   {
@@ -319,10 +337,8 @@
    "kind": "buildings",
    "id": 1000031,
    "levels": 7,
-   "dps": [
-    20,
-    50
-   ],
+   "air": true,
+   "ground": true,
    "hitpoints": [
     4000,
     6200
@@ -334,6 +350,8 @@
    "kind": "buildings",
    "id": 1000032,
    "levels": 13,
+   "air": false,
+   "ground": true,
    "dps": [
     24,
     122
@@ -348,10 +366,10 @@
    "ru": "Мастерская",
    "kind": "buildings",
    "id": 1000059,
-   "levels": 8,
+   "levels": 9,
    "hitpoints": [
     1000,
-    1700
+    1800
    ]
   },
   {
@@ -359,21 +377,27 @@
    "ru": "Хижина Б.О.Б.О.",
    "kind": "buildings",
    "id": 1000064,
-   "levels": 0
+   "levels": 1,
+   "hitpoints": [
+    250,
+    250
+   ]
   },
   {
    "name": "Scattershot",
    "ru": "Швырятель",
    "kind": "buildings",
    "id": 1000067,
-   "levels": 6,
+   "levels": 7,
+   "air": true,
+   "ground": true,
    "dps": [
     125,
-    185
+    190
    ],
    "hitpoints": [
     3600,
-    5600
+    5800
    ]
   },
   {
@@ -381,10 +405,10 @@
    "ru": "Дом для животных",
    "kind": "buildings",
    "id": 1000068,
-   "levels": 11,
+   "levels": 12,
    "hitpoints": [
     700,
-    1350
+    1400
    ]
   },
   {
@@ -392,10 +416,10 @@
    "ru": "Плавильня",
    "kind": "buildings",
    "id": 1000070,
-   "levels": 9,
+   "levels": 10,
    "hitpoints": [
     700,
-    1500
+    1600
    ]
   },
   {
@@ -403,10 +427,10 @@
    "ru": "Зал героев",
    "kind": "buildings",
    "id": 1000071,
-   "levels": 12,
+   "levels": 13,
    "hitpoints": [
-    2000,
-    6000
+    800,
+    6200
    ]
   },
   {
@@ -414,10 +438,10 @@
    "ru": "Башня заклинаний",
    "kind": "buildings",
    "id": 1000072,
-   "levels": 3,
+   "levels": 4,
    "hitpoints": [
     2500,
-    3100
+    3200
    ]
   },
   {
@@ -425,14 +449,16 @@
    "ru": "Монолит",
    "kind": "buildings",
    "id": 1000077,
-   "levels": 4,
+   "levels": 5,
+   "air": true,
+   "ground": true,
    "dps": [
     150,
-    209
+    225
    ],
    "hitpoints": [
     4747,
-    5656
+    5959
    ]
   },
   {
@@ -440,36 +466,29 @@
    "ru": "Пушкострельная башня",
    "kind": "buildings",
    "id": 1000079,
-   "levels": 3,
+   "levels": 4,
+   "air": true,
+   "ground": true,
    "dps": [
-    300,
-    340
+    350,
+    430
    ],
    "hitpoints": [
     4000,
-    4350
+    4700
    ]
-  },
-  {
-   "name": "Sour Elixir Cauldron",
-   "ru": "Котел с кислым эликсиром",
-   "kind": "buildings",
-   "id": 1000083,
-   "levels": 0
   },
   {
    "name": "Multi-Archer Tower",
    "ru": "Башня, полная лучниц",
    "kind": "buildings",
    "id": 1000084,
-   "levels": 4,
-   "dps": [
-    60,
-    73
-   ],
+   "levels": 5,
+   "air": true,
+   "ground": true,
    "hitpoints": [
     5000,
-    5500
+    5900
    ]
   },
   {
@@ -477,14 +496,16 @@
    "ru": "Рикошетная пушка",
    "kind": "buildings",
    "id": 1000085,
-   "levels": 4,
+   "levels": 5,
+   "air": false,
+   "ground": true,
    "dps": [
     360,
-    412
+    440
    ],
    "hitpoints": [
     5400,
-    6100
+    6500
    ]
   },
   {
@@ -493,10 +514,8 @@
    "kind": "buildings",
    "id": 1000086,
    "levels": 2,
-   "dps": [
-    50,
-    60
-   ],
+   "air": true,
+   "ground": true,
    "hitpoints": [
     5800,
     6200
@@ -507,14 +526,16 @@
    "ru": "Огнепушка",
    "kind": "buildings",
    "id": 1000089,
-   "levels": 2,
+   "levels": 3,
+   "air": true,
+   "ground": true,
    "dps": [
-    46,
-    49
+    411,
+    456
    ],
    "hitpoints": [
     4500,
-    5000
+    5300
    ]
   },
   {
@@ -522,14 +543,24 @@
    "ru": "Хижина помощников",
    "kind": "buildings",
    "id": 1000093,
-   "levels": 0
+   "levels": 1,
+   "hitpoints": [
+    500,
+    500
+   ]
   },
   {
    "name": "Crafting Station",
    "ru": "Ремесленный станок",
    "kind": "buildings",
    "id": 1000097,
-   "levels": 0
+   "levels": 1,
+   "air": false,
+   "ground": false,
+   "hitpoints": [
+    1000,
+    1000
+   ]
   },
   {
    "name": "Super Wizard Tower",
@@ -537,6 +568,8 @@
    "kind": "buildings",
    "id": 1000102,
    "levels": 2,
+   "air": true,
+   "ground": true,
    "dps": [
     290,
     320
@@ -544,6 +577,58 @@
    "hitpoints": [
     6000,
     6300
+   ]
+  },
+  {
+   "name": "Guardian Shrine",
+   "ru": "Святилище стражей",
+   "kind": "buildings",
+   "id": 1000105,
+   "levels": 1,
+   "hitpoints": [
+    6200,
+    6200
+   ]
+  },
+  {
+   "name": "Squad Barracks",
+   "ru": "Казарма отрядов",
+   "kind": "buildings",
+   "id": 1000106,
+   "levels": 12,
+   "hitpoints": [
+    500,
+    1160
+   ]
+  },
+  {
+   "name": "Spiky Tower",
+   "ru": "Шипастая башня",
+   "kind": "buildings",
+   "id": 1000107,
+   "levels": 2,
+   "air": true,
+   "ground": true,
+   "hitpoints": [
+    5959,
+    6363
+   ]
+  },
+  {
+   "name": "Firecracker Tower",
+   "ru": "Башня огненной лучницы",
+   "kind": "buildings",
+   "id": 1000108,
+   "levels": 2,
+   "air": true,
+   "ground": true,
+   "dps": [
+    270,
+    280
+   ],
+   "hitpoints": [
+    6500,
+    6700
    ]
   },
   {
@@ -558,35 +643,35 @@
    "ru": "Ловушка-пружина",
    "kind": "traps",
    "id": 12000001,
-   "levels": 13
-  },
-  {
-   "name": "Giant Bomb",
-   "ru": "Гигантская бомба",
-   "kind": "traps",
-   "id": 12000002,
-   "levels": 11
+   "levels": 14
   },
   {
    "name": "Air Bomb",
    "ru": "Воздушная бомба",
    "kind": "traps",
    "id": 12000005,
-   "levels": 13
+   "levels": 14
+  },
+  {
+   "name": "Giant Bomb",
+   "ru": "Гигантская бомба",
+   "kind": "traps",
+   "id": 12000002,
+   "levels": 12
   },
   {
    "name": "Seeking Air Mine",
    "ru": "Мина воздушного поиска",
    "kind": "traps",
    "id": 12000006,
-   "levels": 7
+   "levels": 8
   },
   {
    "name": "Skeleton Trap",
    "ru": "Скелет в шкафу",
    "kind": "traps",
    "id": 12000008,
-   "levels": 5
+   "levels": 6
   },
   {
    "name": "Tornado Trap",
@@ -600,7 +685,7 @@
    "ru": "Гигабомба",
    "kind": "traps",
    "id": 12000020,
-   "levels": 3
+   "levels": 4
   },
   {
    "name": "Barbarian",
@@ -611,16 +696,16 @@
    "th": 1,
    "building": "Barracks",
    "buildingLevel": 1,
-   "levels": 12,
+   "levels": 14,
    "air": false,
    "ground": true,
    "dps": [
     9,
-    48
+    54
    ],
    "hitpoints": [
     45,
-    290
+    330
    ]
   },
   {
@@ -632,16 +717,16 @@
    "th": 2,
    "building": "Barracks",
    "buildingLevel": 2,
-   "levels": 13,
+   "levels": 15,
    "air": true,
    "ground": true,
    "dps": [
     8,
-    43
+    49
    ],
    "hitpoints": [
     22,
-    72
+    80
    ]
   },
   {
@@ -653,16 +738,16 @@
    "th": 2,
    "building": "Barracks",
    "buildingLevel": 4,
-   "levels": 9,
+   "levels": 11,
    "air": false,
    "ground": true,
    "dps": [
     11,
-    72
+    92
    ],
    "hitpoints": [
     25,
-    146
+    186
    ]
   },
   {
@@ -674,16 +759,16 @@
    "th": 2,
    "building": "Barracks",
    "buildingLevel": 3,
-   "levels": 14,
+   "levels": 15,
    "air": false,
    "ground": true,
    "dps": [
     12,
-    114
+    124
    ],
    "hitpoints": [
     400,
-    3000
+    3600
    ]
   },
   {
@@ -695,16 +780,16 @@
    "th": 3,
    "building": "Barracks",
    "buildingLevel": 5,
-   "levels": 14,
+   "levels": 15,
    "air": false,
    "ground": true,
    "dps": [
     10,
-    126
+    134
    ],
    "hitpoints": [
     20,
-    170
+    180
    ]
   },
   {
@@ -716,16 +801,16 @@
    "th": 4,
    "building": "Barracks",
    "buildingLevel": 6,
-   "levels": 12,
+   "levels": 14,
    "air": false,
    "ground": true,
    "dps": [
     25,
-    304
+    350
    ],
    "hitpoints": [
     150,
-    1240
+    1600
    ]
   },
   {
@@ -737,16 +822,16 @@
    "th": 5,
    "building": "Barracks",
    "buildingLevel": 7,
-   "levels": 14,
+   "levels": 15,
    "air": true,
    "ground": true,
    "dps": [
     50,
-    310
+    330
    ],
    "hitpoints": [
     75,
-    330
+    350
    ]
   },
   {
@@ -758,12 +843,12 @@
    "th": 6,
    "building": "Barracks",
    "buildingLevel": 8,
-   "levels": 11,
+   "levels": 12,
    "air": false,
    "ground": true,
    "hitpoints": [
     500,
-    2100
+    2200
    ]
   },
   {
@@ -775,16 +860,16 @@
    "th": 7,
    "building": "Barracks",
    "buildingLevel": 9,
-   "levels": 12,
+   "levels": 14,
    "air": true,
    "ground": true,
    "dps": [
     140,
-    410
+    450
    ],
    "hitpoints": [
     1900,
-    5700
+    6300
    ]
   },
   {
@@ -796,16 +881,16 @@
    "th": 8,
    "building": "Barracks",
    "buildingLevel": 10,
-   "levels": 13,
+   "levels": 14,
    "air": false,
    "ground": true,
    "dps": [
     260,
-    940
+    1100
    ],
    "hitpoints": [
     3000,
-    8800
+    10000
    ]
   },
   {
@@ -817,16 +902,16 @@
    "th": 7,
    "building": "Dark Barracks",
    "buildingLevel": 1,
-   "levels": 14,
+   "levels": 15,
    "air": true,
    "ground": true,
    "dps": [
     38,
-    92
+    100
    ],
    "hitpoints": [
     58,
-    140
+    150
    ]
   },
   {
@@ -838,16 +923,16 @@
    "th": 7,
    "building": "Dark Barracks",
    "buildingLevel": 2,
-   "levels": 14,
+   "levels": 16,
    "air": false,
    "ground": true,
    "dps": [
     60,
-    225
+    275
    ],
    "hitpoints": [
     270,
-    1500
+    2150
    ]
   },
   {
@@ -859,16 +944,16 @@
    "th": 8,
    "building": "Dark Barracks",
    "buildingLevel": 3,
-   "levels": 11,
+   "levels": 13,
    "air": false,
    "ground": true,
    "dps": [
     94,
-    238
+    272
    ],
    "hitpoints": [
     750,
-    2600
+    3400
    ]
   },
   {
@@ -880,16 +965,16 @@
    "th": 8,
    "building": "Dark Barracks",
    "buildingLevel": 4,
-   "levels": 14,
+   "levels": 16,
    "air": false,
    "ground": true,
    "dps": [
     35,
-    100
+    140
    ],
    "hitpoints": [
     5100,
-    9600
+    11800
    ]
   },
   {
@@ -901,16 +986,16 @@
    "th": 9,
    "building": "Dark Barracks",
    "buildingLevel": 5,
-   "levels": 7,
+   "levels": 9,
    "air": true,
    "ground": true,
    "dps": [
     100,
-    220
+    300
    ],
    "hitpoints": [
     300,
-    560
+    750
    ]
   },
   {
@@ -922,16 +1007,16 @@
    "th": 9,
    "building": "Dark Barracks",
    "buildingLevel": 6,
-   "levels": 7,
+   "levels": 9,
    "air": false,
    "ground": true,
    "dps": [
     10,
-    22
+    26
    ],
    "hitpoints": [
     6100,
-    8500
+    11000
    ]
   },
   {
@@ -943,16 +1028,16 @@
    "th": 10,
    "building": "Dark Barracks",
    "buildingLevel": 7,
-   "levels": 10,
+   "levels": 11,
    "air": false,
    "ground": true,
    "dps": [
     60,
-    156
+    180
    ],
    "hitpoints": [
     325,
-    850
+    1050
    ]
   },
   {
@@ -964,16 +1049,16 @@
    "th": 9,
    "building": "Barracks",
    "buildingLevel": 11,
-   "levels": 11,
+   "levels": 13,
    "air": true,
    "ground": true,
    "dps": [
     75,
-    175
+    195
    ],
    "hitpoints": [
     1200,
-    2200
+    2500
    ]
   },
   {
@@ -985,16 +1070,16 @@
    "th": 10,
    "building": "Barracks",
    "buildingLevel": 12,
-   "levels": 12,
+   "levels": 13,
    "air": false,
    "ground": true,
    "dps": [
     80,
-    195
+    215
    ],
    "hitpoints": [
     550,
-    2050
+    2350
    ]
   },
   {
@@ -1006,16 +1091,16 @@
    "th": 1,
    "building": "Barracks",
    "buildingLevel": 1,
-   "levels": 8,
+   "levels": 10,
    "air": false,
    "ground": true,
    "dps": [
     120,
-    250
+    290
    ],
    "hitpoints": [
     700,
-    1350
+    1550
    ]
   },
   {
@@ -1027,16 +1112,16 @@
    "th": 2,
    "building": "Barracks",
    "buildingLevel": 2,
-   "levels": 9,
+   "levels": 11,
    "air": true,
    "ground": true,
    "dps": [
     84,
-    166
+    174
    ],
    "hitpoints": [
     300,
-    625
+    765
    ]
   },
   {
@@ -1048,16 +1133,16 @@
    "th": 3,
    "building": "Barracks",
    "buildingLevel": 5,
-   "levels": 10,
+   "levels": 11,
    "air": false,
    "ground": true,
    "dps": [
     34,
-    170
+    180
    ],
    "hitpoints": [
     250,
-    575
+    600
    ]
   },
   {
@@ -1069,16 +1154,16 @@
    "th": 2,
    "building": "Barracks",
    "buildingLevel": 3,
-   "levels": 10,
+   "levels": 11,
    "air": false,
    "ground": true,
    "dps": [
     90,
-    190
+    235
    ],
    "hitpoints": [
     3200,
-    5300
+    6300
    ]
   },
   {
@@ -1109,16 +1194,16 @@
    "space": 4,
    "building": "Barracks",
    "buildingLevel": 0,
-   "levels": 12,
+   "levels": 13,
    "air": false,
    "ground": true,
    "dps": [
     1250,
-    4000
+    4250
    ],
    "hitpoints": [
     300,
-    575
+    600
    ]
   },
   {
@@ -1129,16 +1214,16 @@
    "space": 8,
    "building": "Barracks",
    "buildingLevel": 0,
-   "levels": 12,
+   "levels": 13,
    "air": false,
    "ground": true,
    "dps": [
-    200,
-    1080
+    235,
+    1220
    ],
    "hitpoints": [
-    110,
-    350
+    130,
+    480
    ]
   },
   {
@@ -1147,19 +1232,17 @@
    "kind": "troops",
    "id": 4000048,
    "space": 1,
-   "th": 1,
    "building": "Barracks",
-   "buildingLevel": 1,
-   "levels": 7,
+   "levels": 13,
    "air": false,
    "ground": true,
    "dps": [
-    8,
-    30
+    21,
+    210
    ],
    "hitpoints": [
-    15,
-    42
+    136,
+    1050
    ]
   },
   {
@@ -1168,19 +1251,17 @@
    "kind": "troops",
    "id": 4000050,
    "space": 20,
-   "th": 2,
    "building": "Barracks",
-   "buildingLevel": 3,
-   "levels": 11,
+   "levels": 13,
    "air": false,
    "ground": true,
    "dps": [
-    22,
-    156
+    60,
+    310
    ],
    "hitpoints": [
-    1000,
-    5000
+    2100,
+    9500
    ]
   },
   {
@@ -1197,11 +1278,11 @@
    "ground": true,
    "dps": [
     250,
-    500
+    670
    ],
    "hitpoints": [
     5500,
-    8500
+    10000
    ]
   },
   {
@@ -1213,16 +1294,16 @@
    "th": 12,
    "building": "Workshop",
    "buildingLevel": 2,
-   "levels": 5,
+   "levels": 6,
    "air": false,
    "ground": true,
    "dps": [
     100,
-    260
+    300
    ],
    "hitpoints": [
     3000,
-    5000
+    5500
    ]
   },
   {
@@ -1234,16 +1315,16 @@
    "th": 12,
    "building": "Barracks",
    "buildingLevel": 14,
-   "levels": 7,
+   "levels": 9,
    "air": false,
    "ground": true,
    "dps": [
     230,
-    350
+    410
    ],
    "hitpoints": [
     2900,
-    4300
+    5300
    ]
   },
   {
@@ -1255,16 +1336,16 @@
    "th": 2,
    "building": "Barracks",
    "buildingLevel": 4,
-   "levels": 5,
+   "levels": 7,
    "air": false,
    "ground": true,
    "dps": [
     120,
-    180
+    200
    ],
    "hitpoints": [
     200,
-    350
+    410
    ]
   },
   {
@@ -1276,16 +1357,16 @@
    "th": 10,
    "building": "Barracks",
    "buildingLevel": 12,
-   "levels": 12,
+   "levels": 13,
    "air": false,
    "ground": true,
    "dps": [
     80,
-    265
+    285
    ],
    "hitpoints": [
     1700,
-    5000
+    5600
    ]
   },
   {
@@ -1297,16 +1378,16 @@
    "th": 4,
    "building": "Barracks",
    "buildingLevel": 6,
-   "levels": 8,
+   "levels": 10,
    "air": false,
    "ground": true,
    "dps": [
     170,
-    304
+    350
    ],
    "hitpoints": [
     390,
-    1240
+    1500
    ]
   },
   {
@@ -1339,16 +1420,16 @@
    "th": 11,
    "building": "Barracks",
    "buildingLevel": 13,
-   "levels": 9,
+   "levels": 10,
    "air": true,
    "ground": true,
    "dps": [
-    240,
-    490
+    260,
+    545
    ],
    "hitpoints": [
-    3200,
-    6500
+    3400,
+    8000
    ]
   },
   {
@@ -1357,19 +1438,17 @@
    "kind": "troops",
    "id": 4000061,
    "space": 5,
-   "th": 4,
    "building": "Barracks",
-   "buildingLevel": 6,
-   "levels": 9,
+   "levels": 13,
    "air": false,
    "ground": true,
    "dps": [
-    75,
-    768
+    180,
+    1520
    ],
    "hitpoints": [
-    150,
-    940
+    260,
+    1950
    ]
   },
   {
@@ -1381,16 +1460,16 @@
    "th": 12,
    "building": "Workshop",
    "buildingLevel": 3,
-   "levels": 5,
+   "levels": 6,
    "air": false,
    "ground": true,
    "dps": [
     400,
-    750
+    820
    ],
    "hitpoints": [
     5600,
-    6800
+    7200
    ]
   },
   {
@@ -1402,16 +1481,16 @@
    "th": 9,
    "building": "Barracks",
    "buildingLevel": 11,
-   "levels": 11,
+   "levels": 13,
    "air": true,
    "ground": true,
    "dps": [
     55,
-    89
+    93
    ],
    "hitpoints": [
     1150,
-    2500
+    2900
    ]
   },
   {
@@ -1423,16 +1502,16 @@
    "th": 8,
    "building": "Dark Barracks",
    "buildingLevel": 3,
-   "levels": 11,
+   "levels": 13,
    "air": false,
    "ground": true,
    "dps": [
     100,
-    375
+    435
    ],
    "hitpoints": [
     1200,
-    3900
+    5100
    ]
   },
   {
@@ -1444,12 +1523,12 @@
    "th": 13,
    "building": "Barracks",
    "buildingLevel": 15,
-   "levels": 6,
+   "levels": 7,
    "air": true,
    "ground": true,
    "dps": [
     340,
-    520
+    510
    ],
    "hitpoints": [
     4100,
@@ -1465,16 +1544,16 @@
    "th": 9,
    "building": "Dark Barracks",
    "buildingLevel": 5,
-   "levels": 7,
+   "levels": 9,
    "air": true,
    "ground": true,
    "dps": [
     240,
-    420
+    510
    ],
    "hitpoints": [
     2400,
-    3600
+    4450
    ]
   },
   {
@@ -1485,16 +1564,16 @@
    "space": 10,
    "building": "Barracks",
    "buildingLevel": 0,
-   "levels": 12,
+   "levels": 13,
    "air": false,
    "ground": true,
    "dps": [
-    30,
-    215
+    35,
+    260
    ],
    "hitpoints": [
-    400,
-    4480
+    450,
+    5600
    ]
   },
   {
@@ -1505,16 +1584,16 @@
    "space": 4,
    "building": "Barracks",
    "buildingLevel": 0,
-   "levels": 12,
+   "levels": 13,
    "air": true,
    "ground": true,
    "dps": [
-    75,
-    413
+    95,
+    470
    ],
    "hitpoints": [
-    72,
-    278
+    90,
+    380
    ]
   },
   {
@@ -1526,12 +1605,12 @@
    "th": 13,
    "building": "Workshop",
    "buildingLevel": 4,
-   "levels": 5,
+   "levels": 6,
    "air": false,
    "ground": true,
    "hitpoints": [
     3300,
-    4800
+    5100
    ]
   },
   {
@@ -1543,16 +1622,16 @@
    "th": 9,
    "building": "Dark Barracks",
    "buildingLevel": 6,
-   "levels": 7,
+   "levels": 9,
    "air": false,
    "ground": true,
    "dps": [
     2,
-    20
+    30
    ],
    "hitpoints": [
     7500,
-    10500
+    12500
    ]
   },
   {
@@ -1564,16 +1643,16 @@
    "th": 10,
    "building": "Dark Barracks",
    "buildingLevel": 7,
-   "levels": 10,
+   "levels": 11,
    "air": false,
    "ground": true,
    "dps": [
     125,
-    300
+    330
    ],
    "hitpoints": [
     1000,
-    3600
+    4000
    ]
   },
   {
@@ -1585,16 +1664,16 @@
    "th": 7,
    "building": "Barracks",
    "buildingLevel": 9,
-   "levels": 10,
+   "levels": 12,
    "air": true,
    "ground": true,
    "dps": [
-    60,
-    103
+    301,
+    557
    ],
    "hitpoints": [
     3900,
-    8000
+    8800
    ]
   },
   {
@@ -1606,16 +1685,16 @@
    "th": 12,
    "building": "Dark Barracks",
    "buildingLevel": 9,
-   "levels": 3,
+   "levels": 5,
    "air": true,
    "ground": true,
    "dps": [
     105,
-    125
+    145
    ],
    "hitpoints": [
     360,
-    440
+    560
    ]
   },
   {
@@ -1627,16 +1706,16 @@
    "th": 5,
    "building": "Barracks",
    "buildingLevel": 7,
-   "levels": 10,
+   "levels": 11,
    "air": true,
    "ground": true,
    "dps": [
     140,
-    335
+    365
    ],
    "hitpoints": [
     250,
-    700
+    980
    ]
   },
   {
@@ -1648,16 +1727,16 @@
    "th": 7,
    "building": "Dark Barracks",
    "buildingLevel": 1,
-   "levels": 11,
+   "levels": 12,
    "air": true,
    "ground": true,
    "dps": [
     200,
-    400
+    415
    ],
    "hitpoints": [
     1100,
-    2300
+    2500
    ]
   },
   {
@@ -1669,16 +1748,16 @@
    "th": 13,
    "building": "Workshop",
    "buildingLevel": 5,
-   "levels": 5,
+   "levels": 6,
    "air": false,
    "ground": true,
    "dps": [
     140,
-    220
+    230
    ],
    "hitpoints": [
     4000,
-    5500
+    5800
    ]
   },
   {
@@ -1690,16 +1769,16 @@
    "th": 14,
    "building": "Workshop",
    "buildingLevel": 6,
-   "levels": 5,
+   "levels": 6,
    "air": false,
    "ground": true,
    "dps": [
-    45,
-    65
+    127,
+    210
    ],
    "hitpoints": [
     1700,
-    2100
+    2200
    ]
   },
   {
@@ -1711,16 +1790,16 @@
    "th": 15,
    "building": "Workshop",
    "buildingLevel": 7,
-   "levels": 5,
+   "levels": 6,
    "air": false,
    "ground": true,
    "dps": [
     430,
-    590
+    640
    ],
    "hitpoints": [
-    4600,
-    5800
+    4800,
+    6900
    ]
   },
   {
@@ -1731,16 +1810,16 @@
    "space": 12,
    "building": "Barracks",
    "buildingLevel": 0,
-   "levels": 12,
+   "levels": 13,
    "air": false,
    "ground": true,
    "dps": [
     60,
-    350
+    455
    ],
    "hitpoints": [
     700,
-    3000
+    3800
    ]
   },
   {
@@ -1752,16 +1831,16 @@
    "th": 14,
    "building": "Barracks",
    "buildingLevel": 16,
-   "levels": 4,
+   "levels": 6,
    "air": true,
    "ground": true,
    "dps": [
     180,
-    240
+    300
    ],
    "hitpoints": [
     7200,
-    8400
+    10000
    ]
   },
   {
@@ -1794,16 +1873,16 @@
    "th": 7,
    "building": "Dark Barracks",
    "buildingLevel": 2,
-   "levels": 11,
+   "levels": 13,
    "air": false,
    "ground": true,
    "dps": [
     100,
-    270
+    330
    ],
    "hitpoints": [
     800,
-    2100
+    2750
    ]
   },
   {
@@ -1812,19 +1891,17 @@
    "kind": "troops",
    "id": 4000101,
    "space": 3,
-   "th": 1,
    "building": "Barracks",
-   "buildingLevel": 1,
-   "levels": 12,
+   "levels": 13,
    "air": true,
    "ground": true,
    "dps": [
-    40,
-    84
+    42,
+    90
    ],
    "hitpoints": [
     110,
-    465
+    520
    ]
   },
   {
@@ -1833,19 +1910,17 @@
    "kind": "troops",
    "id": 4000102,
    "space": 41,
-   "th": 1,
    "building": "Barracks",
-   "buildingLevel": 1,
-   "levels": 11,
+   "levels": 13,
    "air": false,
    "ground": true,
    "dps": [
-    130,
-    260
+    140,
+    320
    ],
    "hitpoints": [
-    3200,
-    9200
+    3400,
+    10400
    ]
   },
   {
@@ -1854,19 +1929,17 @@
    "kind": "troops",
    "id": 4000103,
    "space": 7,
-   "th": 1,
    "building": "Barracks",
-   "buildingLevel": 1,
-   "levels": 11,
+   "levels": 13,
    "air": true,
    "ground": true,
    "dps": [
-    57,
-    310
+    65,
+    395
    ],
    "hitpoints": [
-    248,
-    1514
+    280,
+    1950
    ]
   },
   {
@@ -1874,20 +1947,39 @@
    "ru": "Лавашар",
    "kind": "troops",
    "id": 4000104,
-   "space": 35,
-   "th": 1,
+   "space": 21,
    "building": "Barracks",
-   "buildingLevel": 1,
-   "levels": 12,
+   "levels": 13,
    "air": false,
    "ground": true,
    "dps": [
     50,
-    227
+    310
    ],
    "hitpoints": [
     1080,
-    5150
+    6500
+   ]
+  },
+  {
+   "name": "Ruin Witch",
+   "ru": "Ведьма краха",
+   "kind": "troops",
+   "id": 4000109,
+   "space": 26,
+   "th": 16,
+   "building": "Dark Barracks",
+   "buildingLevel": 13,
+   "levels": 5,
+   "air": false,
+   "ground": true,
+   "dps": [
+    25,
+    29
+   ],
+   "hitpoints": [
+    2300,
+    3300
    ]
   },
   {
@@ -1899,16 +1991,16 @@
    "th": 15,
    "building": "Barracks",
    "buildingLevel": 17,
-   "levels": 3,
+   "levels": 5,
    "air": false,
    "ground": true,
    "dps": [
     95,
-    115
+    135
    ],
    "hitpoints": [
     6200,
-    6500
+    6900
    ]
   },
   {
@@ -1919,16 +2011,16 @@
    "space": 10,
    "building": "Barracks",
    "buildingLevel": 0,
-   "levels": 12,
+   "levels": 13,
    "air": false,
    "ground": true,
    "dps": [
     8200,
-    10400
+    11600
    ],
    "hitpoints": [
     400,
-    2600
+    3200
    ]
   },
   {
@@ -1939,16 +2031,16 @@
    "space": 10,
    "building": "Barracks",
    "buildingLevel": 0,
-   "levels": 12,
+   "levels": 13,
    "air": true,
    "ground": true,
    "dps": [
-    50,
-    260
+    60,
+    310
    ],
    "hitpoints": [
-    100,
-    470
+    120,
+    560
    ]
   },
   {
@@ -1959,16 +2051,16 @@
    "space": 40,
    "building": "Barracks",
    "buildingLevel": 0,
-   "levels": 12,
+   "levels": 13,
    "air": true,
    "ground": true,
    "dps": [
-    130,
-    240
+    320,
+    660
    ],
    "hitpoints": [
     2400,
-    8000
+    8800
    ]
   },
   {
@@ -1979,16 +2071,16 @@
    "space": 12,
    "building": "Barracks",
    "buildingLevel": 0,
-   "levels": 12,
+   "levels": 13,
    "air": false,
    "ground": true,
    "dps": [
-    70,
-    200
+    90,
+    220
    ],
    "hitpoints": [
-    450,
-    2500
+    650,
+    2800
    ]
   },
   {
@@ -1999,16 +2091,16 @@
    "space": 15,
    "building": "Barracks",
    "buildingLevel": 0,
-   "levels": 12,
+   "levels": 13,
    "air": false,
    "ground": true,
    "dps": [
-    100,
-    210
+    110,
+    235
    ],
    "hitpoints": [
-    500,
-    4000
+    600,
+    4800
    ]
   },
   {
@@ -2020,12 +2112,12 @@
    "th": 14,
    "building": "Dark Barracks",
    "buildingLevel": 11,
-   "levels": 5,
+   "levels": 7,
    "air": true,
    "ground": true,
    "hitpoints": [
     1300,
-    1700
+    2000
    ]
   },
   {
@@ -2036,16 +2128,16 @@
    "space": 20,
    "building": "Barracks",
    "buildingLevel": 0,
-   "levels": 12,
+   "levels": 13,
    "air": true,
    "ground": true,
    "dps": [
-    100,
-    400
+    110,
+    450
    ],
    "hitpoints": [
-    800,
-    4700
+    880,
+    5500
    ]
   },
   {
@@ -2054,9 +2146,7 @@
    "kind": "troops",
    "id": 4000130,
    "space": 4,
-   "th": 1,
    "building": "Barracks",
-   "buildingLevel": 1,
    "levels": 13,
    "air": true,
    "ground": true,
@@ -2078,7 +2168,7 @@
    "th": 16,
    "building": "Barracks",
    "buildingLevel": 18,
-   "levels": 4,
+   "levels": 5,
    "air": true,
    "ground": true,
    "dps": [
@@ -2086,7 +2176,7 @@
     240
    ],
    "hitpoints": [
-    2100,
+    2200,
     2800
    ]
   },
@@ -2115,16 +2205,16 @@
    "space": 4,
    "building": "Barracks",
    "buildingLevel": 0,
-   "levels": 12,
+   "levels": 13,
    "air": false,
    "ground": true,
    "dps": [
-    30,
-    85
+    45,
+    105
    ],
    "hitpoints": [
-    80,
-    300
+    110,
+    470
    ]
   },
   {
@@ -2133,19 +2223,17 @@
    "kind": "troops",
    "id": 4000142,
    "space": 8,
-   "th": 1,
    "building": "Barracks",
-   "buildingLevel": 1,
-   "levels": 12,
+   "levels": 13,
    "air": false,
    "ground": true,
    "dps": [
-    22,
-    88
+    26,
+    112
    ],
    "hitpoints": [
-    222,
-    888
+    240,
+    1160
    ]
   },
   {
@@ -2157,16 +2245,16 @@
    "th": 12,
    "building": "Barracks",
    "buildingLevel": 14,
-   "levels": 7,
+   "levels": 9,
    "air": false,
    "ground": true,
    "dps": [
     360,
-    525
+    560
    ],
    "hitpoints": [
     4600,
-    7000
+    7600
    ]
   },
   {
@@ -2198,16 +2286,16 @@
    "space": 50,
    "building": "Barracks",
    "buildingLevel": 0,
-   "levels": 15,
+   "levels": 16,
    "air": false,
    "ground": true,
    "dps": [
-    110,
-    980
+    115,
+    1060
    ],
    "hitpoints": [
     800,
-    25000
+    27500
    ]
   },
   {
@@ -2218,16 +2306,16 @@
    "space": 75,
    "building": "Barracks",
    "buildingLevel": 0,
-   "levels": 15,
+   "levels": 16,
    "air": true,
    "ground": true,
    "dps": [
     200,
-    760
+    800
    ],
    "hitpoints": [
     1100,
-    9000
+    10000
    ]
   },
   {
@@ -2238,16 +2326,16 @@
    "space": 60,
    "building": "Barracks",
    "buildingLevel": 0,
-   "levels": 12,
+   "levels": 13,
    "air": false,
    "ground": true,
    "dps": [
     100,
-    340
+    400
    ],
    "hitpoints": [
     1300,
-    7000
+    8000
    ]
   },
   {
@@ -2258,56 +2346,16 @@
    "space": 45,
    "building": "Barracks",
    "buildingLevel": 0,
-   "levels": 15,
+   "levels": 16,
    "air": true,
    "ground": true,
    "dps": [
-    66,
-    255
+    75,
+    300
    ],
    "hitpoints": [
-    1150,
-    5500
-   ]
-  },
-  {
-   "name": "YEETer",
-   "ru": "Швырятель",
-   "kind": "troops",
-   "id": 4000164,
-   "space": 45,
-   "building": "Barracks",
-   "buildingLevel": 0,
-   "levels": 15,
-   "air": true,
-   "ground": true,
-   "dps": [
-    30,
-    230
-   ],
-   "hitpoints": [
-    800,
-    5500
-   ]
-  },
-  {
-   "name": "The Disarmer",
-   "ru": "Беспредельщица",
-   "kind": "troops",
-   "id": 4000165,
-   "space": 60,
-   "building": "Barracks",
-   "buildingLevel": 0,
-   "levels": 12,
-   "air": false,
-   "ground": true,
-   "dps": [
-    100,
-    340
-   ],
-   "hitpoints": [
-    1300,
-    7000
+    1250,
+    6800
    ]
   },
   {
@@ -2318,16 +2366,16 @@
    "space": 40,
    "building": "Barracks",
    "buildingLevel": 0,
-   "levels": 12,
+   "levels": 13,
    "air": true,
    "ground": true,
    "dps": [
-    160,
-    500
+    170,
+    550
    ],
    "hitpoints": [
     4000,
-    15000
+    16000
    ]
   },
   {
@@ -2339,17 +2387,228 @@
    "th": 17,
    "building": "Barracks",
    "buildingLevel": 19,
-   "levels": 3,
+   "levels": 4,
    "air": true,
    "ground": true,
    "dps": [
-    550,
-    650
+    480,
+    630
    ],
    "hitpoints": [
-    15000,
-    19000
+    15300,
+    20000
    ]
+  },
+  {
+   "name": "Elephant Rider",
+   "ru": "Всадник на слоне",
+   "kind": "troops",
+   "id": 4000185,
+   "space": 24,
+   "building": "Barracks",
+   "buildingLevel": 0,
+   "levels": 18,
+   "air": false,
+   "ground": true,
+   "dps": [
+    40,
+    560
+   ],
+   "hitpoints": [
+    750,
+    10500
+   ]
+  },
+  {
+   "name": "Sky Wagon",
+   "ru": "Небесный фургон",
+   "kind": "troops",
+   "id": 4000188,
+   "space": 1,
+   "th": 17,
+   "building": "Workshop",
+   "buildingLevel": 9,
+   "levels": 4,
+   "air": false,
+   "ground": true,
+   "dps": [
+    1,
+    4
+   ],
+   "hitpoints": [
+    3600,
+    4200
+   ]
+  },
+  {
+   "name": "Yeti Undertaker",
+   "ru": "Йети Undertaker",
+   "kind": "troops",
+   "id": 4000190,
+   "space": 80,
+   "building": "Barracks",
+   "buildingLevel": 0,
+   "levels": 18,
+   "air": false,
+   "ground": true,
+   "dps": [
+    150,
+    880
+   ],
+   "hitpoints": [
+    500,
+    7300
+   ]
+  },
+  {
+   "name": "Totem Thrower",
+   "ru": "Метатель тотемов",
+   "kind": "troops",
+   "id": 4000194,
+   "space": 28,
+   "building": "Barracks",
+   "buildingLevel": 0,
+   "levels": 18,
+   "air": false,
+   "ground": true,
+   "dps": [
+    215,
+    450
+   ],
+   "hitpoints": [
+    2000,
+    5600
+   ]
+  },
+  {
+   "name": "Barch Squad",
+   "ru": "Отряд варваров и лучниц",
+   "kind": "troops",
+   "id": 4000195,
+   "space": 15,
+   "th": 8,
+   "building": "Squad Barracks",
+   "buildingLevel": 1,
+   "levels": 3
+  },
+  {
+   "name": "Giant Wizard Squad",
+   "ru": "Отряд гигантов и колдунов",
+   "kind": "troops",
+   "id": 4000196,
+   "space": 25,
+   "th": 9,
+   "building": "Squad Barracks",
+   "buildingLevel": 2,
+   "levels": 3
+  },
+  {
+   "name": "Wall Breaker Squad",
+   "ru": "Отряд стенобоев",
+   "kind": "troops",
+   "id": 4000197,
+   "space": 8,
+   "th": 10,
+   "building": "Squad Barracks",
+   "buildingLevel": 3,
+   "levels": 3
+  },
+  {
+   "name": "Minion Squad",
+   "ru": "Отряд миньонов",
+   "kind": "troops",
+   "id": 4000198,
+   "space": 12,
+   "th": 11,
+   "building": "Squad Barracks",
+   "buildingLevel": 4,
+   "levels": 3
+  },
+  {
+   "name": "Balloon Squad",
+   "ru": "Отряд шаров",
+   "kind": "troops",
+   "id": 4000199,
+   "space": 16,
+   "th": 12,
+   "building": "Squad Barracks",
+   "buildingLevel": 5,
+   "levels": 3
+  },
+  {
+   "name": "Golem Witch Squad",
+   "ru": "Отряд ведьм и големов",
+   "kind": "troops",
+   "id": 4000200,
+   "space": 55,
+   "th": 13,
+   "building": "Squad Barracks",
+   "buildingLevel": 6,
+   "levels": 3
+  },
+  {
+   "name": "Hog Rider Squad",
+   "ru": "Отряд всадников на кабанах",
+   "kind": "troops",
+   "id": 4000201,
+   "space": 48,
+   "th": 14,
+   "building": "Squad Barracks",
+   "buildingLevel": 7,
+   "levels": 3
+  },
+  {
+   "name": "Miner Squad",
+   "ru": "Отряд шахтеров",
+   "kind": "troops",
+   "id": 4000202,
+   "space": 48,
+   "th": 15,
+   "building": "Squad Barracks",
+   "buildingLevel": 8,
+   "levels": 3
+  },
+  {
+   "name": "Healer Squad",
+   "ru": "Отряд целительниц",
+   "kind": "troops",
+   "id": 4000203,
+   "space": 70,
+   "th": 16,
+   "building": "Squad Barracks",
+   "buildingLevel": 9,
+   "levels": 3
+  },
+  {
+   "name": "P.E.K.K.A Titan Squad",
+   "ru": "Отряд П.Е.К.К.А. и электротитаниды",
+   "kind": "troops",
+   "id": 4000204,
+   "th": 17,
+   "building": "Squad Barracks",
+   "buildingLevel": 10,
+   "levels": 3
+  },
+  {
+   "name": "Dragons Squad",
+   "ru": "Отряд драконов",
+   "kind": "troops",
+   "id": 4000205,
+   "space": 85,
+   "th": 18,
+   "building": "Squad Barracks",
+   "buildingLevel": 11,
+   "levels": 3
+  },
+  {
+   "name": "Baby Dragon Squad",
+   "ru": "Отряд дракончиков",
+   "kind": "troops",
+   "id": 4000206,
+   "th": 19,
+   "building": "Squad Barracks",
+   "buildingLevel": 12,
+   "levels": 3
   },
   {
    "name": "Lightning Spell",
@@ -2360,7 +2619,7 @@
    "th": 5,
    "building": "Spell Factory",
    "buildingLevel": 1,
-   "levels": 13,
+   "levels": 14,
    "radius": [
     2.0,
     2.0
@@ -2375,7 +2634,7 @@
    "th": 6,
    "building": "Spell Factory",
    "buildingLevel": 2,
-   "levels": 12,
+   "levels": 13,
    "duration": [
     12,
     12
@@ -2394,7 +2653,7 @@
    "th": 7,
    "building": "Spell Factory",
    "buildingLevel": 3,
-   "levels": 6,
+   "levels": 7,
    "duration": [
     18,
     18
@@ -2432,7 +2691,7 @@
    "th": 9,
    "building": "Spell Factory",
    "buildingLevel": 4,
-   "levels": 7,
+   "levels": 8,
    "radius": [
     3.5,
     3.5
@@ -2462,7 +2721,7 @@
    "th": 8,
    "building": "Dark Spell Factory",
    "buildingLevel": 1,
-   "levels": 12,
+   "levels": 13,
    "radius": [
     4.0,
     4.0
@@ -2477,7 +2736,7 @@
    "th": 8,
    "building": "Dark Spell Factory",
    "buildingLevel": 2,
-   "levels": 5,
+   "levels": 8,
    "radius": [
     3.5,
     4.7
@@ -2492,7 +2751,7 @@
    "th": 9,
    "building": "Dark Spell Factory",
    "buildingLevel": 3,
-   "levels": 7,
+   "levels": 8,
    "radius": [
     4.0,
     5.0
@@ -2507,7 +2766,7 @@
    "th": 10,
    "building": "Spell Factory",
    "buildingLevel": 5,
-   "levels": 8,
+   "levels": 9,
    "radius": [
     3.5,
     3.5
@@ -2537,7 +2796,7 @@
    "th": 10,
    "building": "Dark Spell Factory",
    "buildingLevel": 5,
-   "levels": 8,
+   "levels": 9,
    "radius": [
     2.2,
     2.2
@@ -2567,7 +2826,7 @@
    "th": 13,
    "building": "Spell Factory",
    "buildingLevel": 7,
-   "levels": 6,
+   "levels": 7,
    "radius": [
     5.0,
     5.0
@@ -2582,7 +2841,7 @@
    "th": 12,
    "building": "Dark Spell Factory",
    "buildingLevel": 6,
-   "levels": 4,
+   "levels": 5,
    "radius": [
     6.0,
     6.0
@@ -2612,7 +2871,7 @@
    "th": 15,
    "building": "Spell Factory",
    "buildingLevel": 8,
-   "levels": 4
+   "levels": 5
   },
   {
    "name": "Ice Block Spell",
@@ -2623,7 +2882,7 @@
    "th": 14,
    "building": "Dark Spell Factory",
    "buildingLevel": 7,
-   "levels": 5,
+   "levels": 6,
    "radius": [
     5.0,
     5.0
@@ -2638,6 +2897,21 @@
    "th": 16,
    "building": "Spell Factory",
    "buildingLevel": 9,
+   "levels": 5,
+   "radius": [
+    5.0,
+    5.0
+   ]
+  },
+  {
+   "name": "Angry Spell",
+   "ru": "Заклинание злости",
+   "kind": "spells",
+   "id": 26000123,
+   "space": 1,
+   "th": 15,
+   "building": "Dark Spell Factory",
+   "buildingLevel": 8,
    "levels": 4,
    "radius": [
     6.0,
@@ -2645,23 +2919,38 @@
    ]
   },
   {
+   "name": "Heroic Spell",
+   "ru": "Героическое заклинание",
+   "kind": "spells",
+   "id": 26000153,
+   "space": 2,
+   "th": 17,
+   "building": "Spell Factory",
+   "buildingLevel": 10,
+   "levels": 4,
+   "radius": [
+    5.0,
+    5.0
+   ]
+  },
+  {
    "name": "Barbarian King",
    "ru": "Король варваров",
    "kind": "heroes",
    "id": 28000000,
-   "th": 7,
+   "th": 4,
    "building": "Hero Hall",
    "buildingLevel": 1,
-   "levels": 105,
+   "levels": 115,
    "air": false,
    "ground": true,
    "dps": [
     102,
-    678
+    748
    ],
    "hitpoints": [
     1445,
-    12725
+    13975
    ]
   },
   {
@@ -2672,16 +2961,16 @@
    "th": 8,
    "building": "Hero Hall",
    "buildingLevel": 2,
-   "levels": 105,
+   "levels": 115,
    "air": true,
    "ground": true,
    "dps": [
     136,
-    795
+    825
    ],
    "hitpoints": [
     580,
-    3456
+    3696
    ]
   },
   {
@@ -2692,16 +2981,16 @@
    "th": 11,
    "building": "Hero Hall",
    "buildingLevel": 5,
-   "levels": 80,
+   "levels": 90,
    "air": true,
    "ground": true,
    "dps": [
     43,
-    339
+    369
    ],
    "hitpoints": [
     850,
-    2584
+    2754
    ]
   },
   {
@@ -2712,16 +3001,16 @@
    "th": 13,
    "building": "Hero Hall",
    "buildingLevel": 7,
-   "levels": 55,
+   "levels": 60,
    "air": true,
    "ground": true,
    "dps": [
     340,
-    575
+    590
    ],
    "hitpoints": [
     2508,
-    4298
+    4428
    ]
   },
   {
@@ -2732,16 +3021,36 @@
    "th": 9,
    "building": "Hero Hall",
    "buildingLevel": 3,
-   "levels": 95,
+   "levels": 100,
    "air": true,
    "ground": true,
    "dps": [
     173,
-    765
+    780
    ],
    "hitpoints": [
     200,
-    4510
+    4660
+   ]
+  },
+  {
+   "name": "Dragon Duke",
+   "ru": "Герцог Дракон",
+   "kind": "heroes",
+   "id": 28000007,
+   "th": 15,
+   "building": "Hero Hall",
+   "buildingLevel": 9,
+   "levels": 30,
+   "air": true,
+   "ground": true,
+   "dps": [
+    304,
+    420
+   ],
+   "hitpoints": [
+    9100,
+    11275
    ]
   },
   {
@@ -2756,12 +3065,12 @@
    "air": false,
    "ground": true,
    "dps": [
-    150,
-    290
+    160,
+    400
    ],
    "hitpoints": [
-    2700,
-    4100
+    2800,
+    4500
    ]
   },
   {
@@ -2856,8 +3165,8 @@
     335
    ],
    "hitpoints": [
-    1250,
-    1950
+    1400,
+    2300
    ]
   },
   {
@@ -2868,16 +3177,16 @@
    "th": 15,
    "building": "Pet House",
    "buildingLevel": 6,
-   "levels": 10,
+   "levels": 15,
    "air": false,
    "ground": true,
    "dps": [
     105,
-    150
+    175
    ],
    "hitpoints": [
     3650,
-    5000
+    5750
    ]
   },
   {
@@ -2928,16 +3237,16 @@
    "th": 16,
    "building": "Pet House",
    "buildingLevel": 10,
-   "levels": 10,
+   "levels": 15,
    "air": true,
    "ground": true,
    "dps": [
     112,
-    193
+    238
    ],
    "hitpoints": [
     1450,
-    2125
+    2500
    ]
   },
   {
@@ -2961,6 +3270,26 @@
    ]
   },
   {
+   "name": "Greedy Raven",
+   "ru": "Жадный ворон",
+   "kind": "pets",
+   "id": 73000017,
+   "th": 18,
+   "building": "Pet House",
+   "buildingLevel": 12,
+   "levels": 10,
+   "air": true,
+   "ground": true,
+   "dps": [
+    110,
+    155
+   ],
+   "hitpoints": [
+    2150,
+    3500
+   ]
+  },
+  {
    "name": "Barbarian Puppet",
    "ru": "Кукла-варвар",
    "kind": "equipment",
@@ -2970,7 +3299,11 @@
    "buildingLevel": 1,
    "hero": "Barbarian King",
    "rarity": "Common",
-   "levels": 18
+   "levels": 18,
+   "hitpoints": [
+    309,
+    3366
+   ]
   },
   {
    "name": "Rage Vial",
@@ -3014,7 +3347,11 @@
    "buildingLevel": 1,
    "hero": "Archer Queen",
    "rarity": "Common",
-   "levels": 18
+   "levels": 18,
+   "hitpoints": [
+    80,
+    700
+   ]
   },
   {
    "name": "Eternal Tome",
@@ -3041,7 +3378,11 @@
    "levels": 18,
    "dps": [
     11,
-    73
+    75
+   ],
+   "hitpoints": [
+    170,
+    500
    ]
   },
   {
@@ -3054,7 +3395,11 @@
    "buildingLevel": 1,
    "hero": "Royal Champion",
    "rarity": "Common",
-   "levels": 18
+   "levels": 18,
+   "hitpoints": [
+    40,
+    380
+   ]
   },
   {
    "name": "Royal Gem",
@@ -3070,6 +3415,10 @@
    "dps": [
     35,
     120
+   ],
+   "hitpoints": [
+    60,
+    570
    ]
   },
   {
@@ -3086,6 +3435,10 @@
    "dps": [
     13,
     102
+   ],
+   "hitpoints": [
+    209,
+    2500
    ]
   },
   {
@@ -3098,7 +3451,11 @@
    "buildingLevel": 7,
    "hero": "Royal Champion",
    "rarity": "Common",
-   "levels": 18
+   "levels": 18,
+   "hitpoints": [
+    60,
+    570
+   ]
   },
   {
    "name": "Giant Gauntlet",
@@ -3162,6 +3519,10 @@
    "dps": [
     35,
     168
+   ],
+   "hitpoints": [
+    50,
+    700
    ]
   },
   {
@@ -3178,6 +3539,10 @@
    "dps": [
     35,
     222
+   ],
+   "hitpoints": [
+    365,
+    3290
    ]
   },
   {
@@ -3193,7 +3558,23 @@
    "levels": 27,
    "dps": [
     35,
-    168
+    175
+   ]
+  },
+  {
+   "name": "Monolith Arrow",
+   "ru": "Монолитная стрела",
+   "kind": "equipment",
+   "id": 90000016,
+   "th": 8,
+   "building": "Blacksmith",
+   "buildingLevel": 1,
+   "hero": "Archer Queen",
+   "rarity": "Epic",
+   "levels": 27,
+   "hitpoints": [
+    100,
+    1160
    ]
   },
   {
@@ -3210,6 +3591,10 @@
    "dps": [
     20,
     132
+   ],
+   "hitpoints": [
+    80,
+    581
    ]
   },
   {
@@ -3224,8 +3609,12 @@
    "rarity": "Epic",
    "levels": 27,
    "dps": [
-    10,
-    69
+    12,
+    78
+   ],
+   "hitpoints": [
+    35,
+    137
    ]
   },
   {
@@ -3238,7 +3627,11 @@
    "buildingLevel": 5,
    "hero": "Archer Queen",
    "rarity": "Common",
-   "levels": 18
+   "levels": 18,
+   "hitpoints": [
+    132,
+    968
+   ]
   },
   {
    "name": "Fireball",
@@ -3286,6 +3679,10 @@
    "dps": [
     10,
     75
+   ],
+   "hitpoints": [
+    150,
+    4050
    ]
   },
   {
@@ -3298,7 +3695,11 @@
    "buildingLevel": 6,
    "hero": "Grand Warden",
    "rarity": "Common",
-   "levels": 18
+   "levels": 18,
+   "hitpoints": [
+    92,
+    685
+   ]
   },
   {
    "name": "Dark Crown",
@@ -3310,7 +3711,11 @@
    "buildingLevel": 1,
    "hero": "Minion Prince",
    "rarity": "Epic",
-   "levels": 27
+   "levels": 27,
+   "hitpoints": [
+    550,
+    1200
+   ]
   },
   {
    "name": "Magic Mirror",
@@ -3322,7 +3727,11 @@
    "buildingLevel": 1,
    "hero": "Archer Queen",
    "rarity": "Epic",
-   "levels": 27
+   "levels": 27,
+   "hitpoints": [
+    88,
+    861
+   ]
   },
   {
    "name": "Electro Boots",
@@ -3334,7 +3743,11 @@
    "buildingLevel": 1,
    "hero": "Royal Champion",
    "rarity": "Epic",
-   "levels": 27
+   "levels": 27,
+   "hitpoints": [
+    50,
+    700
+   ]
   },
   {
    "name": "Lavaloon Puppet",
@@ -3350,6 +3763,10 @@
    "dps": [
     10,
     50
+   ],
+   "hitpoints": [
+    50,
+    150
    ]
   },
   {
@@ -3366,6 +3783,10 @@
    "dps": [
     33,
     188
+   ],
+   "hitpoints": [
+    500,
+    500
    ]
   },
   {
@@ -3382,6 +3803,10 @@
    "dps": [
     10,
     73
+   ],
+   "hitpoints": [
+    588,
+    1140
    ]
   },
   {
@@ -3394,7 +3819,11 @@
    "buildingLevel": 3,
    "hero": "Minion Prince",
    "rarity": "Common",
-   "levels": 18
+   "levels": 18,
+   "hitpoints": [
+    850,
+    1700
+   ]
   },
   {
    "name": "Noble Iron",
@@ -3406,7 +3835,11 @@
    "buildingLevel": 5,
    "hero": "Minion Prince",
    "rarity": "Common",
-   "levels": 18
+   "levels": 18,
+   "hitpoints": [
+    500,
+    500
+   ]
   },
   {
    "name": "Action Figure",
@@ -3422,6 +3855,10 @@
    "dps": [
     28,
     135
+   ],
+   "hitpoints": [
+    159,
+    713
    ]
   },
   {
@@ -3438,6 +3875,10 @@
    "dps": [
     13,
     125
+   ],
+   "hitpoints": [
+    558,
+    1381
    ]
   },
   {
@@ -3450,7 +3891,15 @@
    "buildingLevel": 1,
    "hero": "Royal Champion",
    "rarity": "Epic",
-   "levels": 27
+   "levels": 27,
+   "dps": [
+    18,
+    84
+   ],
+   "hitpoints": [
+    50,
+    700
+   ]
   },
   {
    "name": "Stick Horse",
@@ -3466,6 +3915,130 @@
    "dps": [
     35,
     222
+   ],
+   "hitpoints": [
+    311,
+    4606
+   ]
+  },
+  {
+   "name": "Fire Heart",
+   "ru": "Огненное сердце",
+   "kind": "equipment",
+   "id": 90000052,
+   "th": 8,
+   "building": "Blacksmith",
+   "buildingLevel": 1,
+   "hero": "Dragon Duke",
+   "rarity": "Common",
+   "levels": 18,
+   "hitpoints": [
+    830,
+    5150
+   ]
+  },
+  {
+   "name": "Rocket Backpack",
+   "ru": "Ракетный ранец",
+   "kind": "equipment",
+   "id": 90000053,
+   "th": 8,
+   "building": "Blacksmith",
+   "buildingLevel": 1,
+   "hero": "Dragon Duke",
+   "rarity": "Epic",
+   "levels": 27,
+   "dps": [
+    20,
+    86
+   ],
+   "hitpoints": [
+    900,
+    3200
+   ]
+  },
+  {
+   "name": "Stun Blaster",
+   "ru": "Шоковый бластер",
+   "kind": "equipment",
+   "id": 90000056,
+   "th": 16,
+   "building": "Blacksmith",
+   "buildingLevel": 9,
+   "hero": "Dragon Duke",
+   "rarity": "Common",
+   "levels": 18,
+   "dps": [
+    40,
+    90
+   ],
+   "hitpoints": [
+    450,
+    2400
+   ]
+  },
+  {
+   "name": "Flame Blower",
+   "ru": "Огнедув",
+   "kind": "equipment",
+   "id": 90000057,
+   "th": 8,
+   "building": "Blacksmith",
+   "buildingLevel": 1,
+   "hero": "Dragon Duke",
+   "rarity": "Common",
+   "levels": 18,
+   "hitpoints": [
+    500,
+    3100
+   ]
+  },
+  {
+   "name": "Electro Fangs",
+   "ru": "Электроклыки",
+   "kind": "equipment",
+   "id": 90000059,
+   "th": 17,
+   "building": "Blacksmith",
+   "buildingLevel": 10,
+   "hero": "Dragon Duke",
+   "rarity": "Common",
+   "levels": 18,
+   "hitpoints": [
+    400,
+    2400
+   ]
+  },
+  {
+   "name": "Revenge Deck",
+   "ru": "Колода мести",
+   "kind": "equipment",
+   "id": 90000060,
+   "th": 8,
+   "building": "Blacksmith",
+   "buildingLevel": 1,
+   "hero": "Dragon Duke",
+   "rarity": "Epic",
+   "levels": 27,
+   "hitpoints": [
+    900,
+    3200
+   ]
+  },
+  {
+   "name": "Portal Pendant",
+   "ru": "Портальный кулон",
+   "kind": "equipment",
+   "id": 90000061,
+   "th": 8,
+   "building": "Blacksmith",
+   "buildingLevel": 1,
+   "hero": "Minion Prince",
+   "rarity": "Epic",
+   "levels": 27,
+   "hitpoints": [
+    550,
+    1200
    ]
   },
   {
@@ -3490,16 +4063,33 @@
    "ru": "Крушила",
    "kind": "guardians",
    "id": 107000001,
-   "levels": 5,
+   "levels": 10,
    "air": true,
    "ground": true,
    "dps": [
     500,
-    700
+    950
    ],
    "hitpoints": [
     12000,
-    16000
+    21000
+   ]
+  },
+  {
+   "name": "Logger",
+   "ru": "Бревень",
+   "kind": "guardians",
+   "id": 107000008,
+   "levels": 5,
+   "air": true,
+   "ground": true,
+   "dps": [
+    230,
+    350
+   ],
+   "hitpoints": [
+    8000,
+    12000
    ]
   }
  ]

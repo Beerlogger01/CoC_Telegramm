@@ -12,7 +12,7 @@ from collections import OrderedDict, deque
 from dataclasses import dataclass, field
 from time import monotonic
 
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, LinkPreviewOptions
+from telegram import Message, InlineKeyboardButton, InlineKeyboardMarkup, LinkPreviewOptions
 from telegram.error import TelegramError
 
 from app.ai_analytics import gather_ai_context
@@ -41,7 +41,7 @@ class ChatSession:
     history: deque[tuple[str, str]]
     analytics: dict = field(default_factory=dict)
     task: asyncio.Task | None = None
-    control: object | None = None
+    control: Message | None = None
     picker: Picker | None = None
     button_id: str = field(default_factory=lambda: secrets.token_hex(8))
 
@@ -122,6 +122,12 @@ class AIChat:
 
     @staticmethod
     async def _remove_button(message):
+        # A navigator panel can have been edited in place into an unrelated menu.
+        for screen in navigator.screens.values():
+            current = screen.message
+            if (current and current.chat_id == message.chat_id
+                    and current.message_id == message.message_id and current.reply_markup != message.reply_markup):
+                return
         with suppress(TelegramError):
             await message.edit_reply_markup(reply_markup=None)
 
@@ -258,8 +264,12 @@ class AIChat:
         search_hint = "Введи «поиск имя» или «поиск #тег»."
         if not matches:
             search_hint = "Игроки не найдены. " + search_hint
-        await navigator.render(update, picker.text + "\n\n" + search_hint, parse_mode=None,
-                               reply_markup=InlineKeyboardMarkup(rows))
+        panel = await navigator.render(update, picker.text + "\n\n" + search_hint, parse_mode=None,
+                                       reply_markup=InlineKeyboardMarkup(rows))
+        if session := self._active(screen_key(update)):
+            old, session.control = session.control, panel
+            if old and panel and old.message_id != panel.message_id:
+                await self._remove_button(old)
 
     async def _queue(self, update, context, key, session, question):
         if session.task is not None and not session.task.done():
@@ -327,15 +337,16 @@ class AIChat:
                     answer = render(result.data)
                     phase = "model"
                     options = interpretations(result.data)
-                    try:
-                        choice = await self.lemonade.complete(
-                            question, [], {"observations": answer, **options,
-                            "format": "Сопоставь наблюдения с вопросом. Верни до трёх ключей подходящих выводов в порядке важности через пробел."})
-                        keys = list(dict.fromkeys(choice.split()))
-                        if 1 <= len(keys) <= 3 and all(k in options for k in keys):
-                            answer = "\n".join(options[k] for k in keys) + "\n\n" + answer
-                    except LemonadeUnavailable as exc:
-                        pause = bool(exc.args and exc.args[0] in {"offline", "timeout", "model", "auth", "server"})
+                    if len(options) > 1:
+                        try:
+                            choice = await self.lemonade.complete(
+                                question, [], {"observations": answer, **options,
+                                "format": "Сопоставь наблюдения с вопросом. Верни до трёх ключей подходящих выводов в порядке важности через пробел."})
+                            keys = list(dict.fromkeys(choice.split()))
+                            if 1 <= len(keys) <= 3 and all(k in options for k in keys):
+                                answer = "\n".join(options[k] for k in keys) + "\n\n" + answer
+                        except LemonadeUnavailable as exc:
+                            pause = bool(exc.args and exc.args[0] in {"offline", "timeout", "model", "auth", "server"})
                 elif not answer:
                     phase = "model"
                     answer = await self.lemonade.complete(question, session.history, {})

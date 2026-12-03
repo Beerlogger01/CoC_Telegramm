@@ -1,13 +1,17 @@
-"""Generate the offline fact index from a reviewed coc.py checkout."""
+"""Refresh the offline fact index from a reviewed ClashKingAssets revision."""
 import json
 from pathlib import Path
-import subprocess
-import sys
+from urllib.request import urlopen
 
-repo = Path(sys.argv[1])
-source = repo / "coc/static"
-data = json.loads((source / "static_data.json").read_text())
-translations = json.loads((source / "translations.json").read_text())
+REVISION = "996a639ec887560bead815f76bc3942d1c931930"
+
+def download(name):
+    url = f"https://raw.githubusercontent.com/ClashKingInc/ClashKingAssets/{REVISION}/assets/{name}.json"
+    with urlopen(url, timeout=30) as response:
+        return json.load(response)
+
+data = download("static_data")
+translations = download("translations")
 buildings = {r["name"]: r for r in data["buildings"] if r.get("village") == "home"}
 rows = []
 for kind in ("buildings", "traps", "troops", "spells", "heroes", "pets", "equipment", "guardians"):
@@ -30,6 +34,6 @@ for kind in ("buildings", "traps", "troops", "spells", "heroes", "pets", "equipm
                 if type(first) in (float, int) and type(last) in (float, int) and max(first, last) > 0:
                     entry[field] = [first, last]
         rows.append({k: v for k, v in entry.items() if v is not None})
-catalog = {"revision": subprocess.check_output(["git", "-C", repo, "rev-parse", "HEAD"], text=True).strip(),
+catalog = {"revision": REVISION,
            "maxTH": max(r["level"] for r in buildings["Town Hall"]["levels"]), "items": rows}
 Path("bot/app/data/game.json").write_text(json.dumps(catalog, ensure_ascii=False, indent=1) + "\n")
