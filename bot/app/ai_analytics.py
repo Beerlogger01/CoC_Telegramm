@@ -557,6 +557,7 @@ async def gather_ai_context(
                     "wins",
                     "losses",
                     "standingsComplete",
+                    "ownScoreComplete",
                     "totalStars",
                 )
             )

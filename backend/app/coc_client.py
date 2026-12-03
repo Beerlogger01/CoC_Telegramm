@@ -199,9 +199,9 @@ async def get_current_cwl(client, cache, history: WarHistory | None = None, *, i
         for saved_war in saved:
             tag = saved_war["_warTag"]
             visible = fresh.get(tag, {}).get("state") == saved_war["state"]
-            if visible and not belongs_to(saved_war, clan_tag) and war_key(saved_war) == war_key(fresh[tag]):
-                wars.append({**fresh[tag], "_seasonId": season_id})
-            elif visible or saved_war["state"] == "warEnded":
+            if visible or saved_war["state"] == "warEnded":
+                # Use the snapshot accepted by the archive, not a possibly truncated
+                # or older raw response that the archive has rejected.
                 wars.append(saved_war)
     if not season_id:
         wars = []
@@ -272,6 +272,25 @@ def historical_cwl_wars(history: WarHistory | None, clan_tag: str, group: dict) 
             if not current or war.get("_seasonId") != current]
 
 
+def known_stars(side: dict) -> int | None:
+    value = side.get("stars")
+    return value if type(value) is int and value >= 0 else None
+
+
+def cwl_result(state: str | None, own: dict, enemy: dict) -> str:
+    if state != "warEnded":
+        return "pending"
+    s, e = known_stars(own), known_stars(enemy)
+    if s is None or e is None:
+        return "unknown"
+    if s != e:
+        return "win" if s > e else "loss"
+    damage, enemy_damage = own.get("destructionPercentage"), enemy.get("destructionPercentage")
+    if damage is None or enemy_damage is None:
+        return "unknown"
+    return "win" if damage > enemy_damage else "loss" if damage < enemy_damage else "draw"
+
+
 def summarize_cwl(group: dict[str, Any], wars: list[dict[str, Any]], clan_tag: str) -> dict[str, Any]:
     """Own results and group ranking: attack stars + 10 per completed win, then destruction."""
     observed = []
@@ -283,16 +302,8 @@ def summarize_cwl(group: dict[str, Any], wars: list[dict[str, Any]], clan_tag: s
             own, enemy = enemy, own
         if own.get("tag") != clan_tag:
             continue
-        s, e = int(own.get("stars") or 0), int(enemy.get("stars") or 0)
-        result = "pending"
-        if war.get("state") == "warEnded":
-            damage, enemy_damage = own.get("destructionPercentage"), enemy.get("destructionPercentage")
-            if s != e:
-                result = "win" if s > e else "loss"
-            elif damage is None or enemy_damage is None:
-                result = "unknown"
-            else:
-                result = "win" if damage > enemy_damage else "loss" if damage < enemy_damage else "draw"
+        s, e = known_stars(own), known_stars(enemy)
+        result = cwl_result(war.get("state"), own, enemy)
         observed.append({
             "roundNumber": war.get("_round") or round_numbers.get(war.get("_warTag")) or len(observed) + 1,
             "enemy": enemy.get("name") or "Соперник", "result": result,
@@ -300,7 +311,8 @@ def summarize_cwl(group: dict[str, Any], wars: list[dict[str, Any]], clan_tag: s
         })
     def empty_row(tag: str, name: str | None) -> dict:
         return {"tag": tag, "name": name or tag, "stars": 0, "attackStars": 0,
-                "wins": 0, "wars": 0, "destruction": 0., "destructionKnown": True}
+                "wins": 0, "wars": 0, "destruction": 0., "destructionKnown": True,
+                "scoreComplete": True}
 
     standings = {c["tag"]: empty_row(c["tag"], c.get("name"))
                  for c in group.get("clans") or [] if c.get("tag")}
@@ -321,32 +333,34 @@ def summarize_cwl(group: dict[str, Any], wars: list[dict[str, Any]], clan_tag: s
         for i, side in enumerate(sides):
             row = standings.setdefault(side["tag"], empty_row(side["tag"], side.get("name")))
             opponent = sides[1 - i]
-            stars = int(side.get("stars") or 0)
-            enemy_stars = int(opponent.get("stars") or 0)
+            stars = known_stars(side)
             damage = side.get("destructionPercentage")
-            enemy_damage = opponent.get("destructionPercentage")
-            won = war.get("state") == "warEnded" and (
-                stars > enemy_stars or (stars == enemy_stars and damage is not None
-                                       and enemy_damage is not None and float(damage) > float(enemy_damage)))
-            row["attackStars"] += stars
+            result = cwl_result(war.get("state"), side, opponent)
+            won = result == "win"
+            row["scoreComplete"] &= stars is not None and result != "unknown"
+            # Totals are confirmed lower bounds until missing observations arrive.
+            row["attackStars"] += stars if stars is not None else 0
             row["wins"] += int(won)
-            row["stars"] += stars + (10 if won else 0)
+            row["stars"] += (stars if stars is not None else 0) + (10 if won else 0)
             row["wars"] += 1
             row["destruction"] = round(row["destruction"] + float(damage or 0), 5)
             row["destructionKnown"] &= damage is not None
     table = sorted(standings.values(), key=lambda row: (-row["stars"], -row["destruction"], row["tag"]))
+    scores_complete = all(row["scoreComplete"] for row in table)
     for row in table:
-        # A genuine tie shares a place. Tag only stabilizes display order.
-        row["place"] = 1 + sum((other["stars"], other["destruction"]) > (row["stars"], row["destruction"])
-                               for other in table)
+        # Missing scores/bonuses can change the order; don't present a rank as known.
+        row["place"] = (1 + sum((other["stars"], other["destruction"]) > (row["stars"], row["destruction"])
+                                for other in table)) if scores_complete else None
     missing = len(round_numbers.keys() - fetched_tags)
     own_row = next((row for row in table if row["tag"] == clan_tag), None)
     return {
         "standings": table, "currentPlace": own_row["place"] if own_row else None,
-        "totalStars": own_row["stars"] if own_row else sum(r["stars"] for r in observed),
-        "attackStars": own_row["attackStars"] if own_row else sum(r["stars"] for r in observed),
+        "totalStars": own_row["stars"] if own_row else sum(r["stars"] or 0 for r in observed),
+        "attackStars": own_row["attackStars"] if own_row else sum(r["stars"] or 0 for r in observed),
+        "scoresComplete": scores_complete,
+        "ownScoreComplete": own_row["scoreComplete"] if own_row else not observed,
         "winBonus": 10 * own_row["wins"] if own_row else 0,
-        "standingsComplete": bool(table) and missing == 0 and all(row["destructionKnown"] for row in table),
+        "standingsComplete": bool(table) and missing == 0 and scores_complete and all(row["destructionKnown"] for row in table),
         "missingWars": missing,
         "state": group.get("state") or "notInWar",
         "scheduledRounds": (len(group.get("rounds") or []) or 7) if group.get("state") in GROUP_STATES else 0,
@@ -362,8 +376,10 @@ async def get_cwl_summary(client: httpx.AsyncClient, redis: TTLCache,
                           history: WarHistory | None = None, *, current_only: bool = False) -> dict[str, Any]:
     group, wars = await get_current_cwl(client, redis, history, include_all=True)
     clan_tag = normalize_tag(settings.coc_clan_tag)
-    summary = {**summarize_cwl(group, wars, clan_tag), "seasonId": group.get("seasonId"),
+    standings = summarize_cwl(group, wars, clan_tag)
+    summary = {**standings, "seasonId": group.get("seasonId"),
                "season": group.get("apiSeason"), "partial": group["partial"],
+               "standingsPartial": group["partial"] or not standings["standingsComplete"],
                "playerProgress": current_cwl_players(group, wars, clan_tag)}
     if current_only:
         return summary
@@ -375,7 +391,9 @@ async def get_cwl_summary(client: httpx.AsyncClient, redis: TTLCache,
         row = seasons.setdefault(identity, {"seasonId": identity, "season": labels.get(identity),
                                              "rounds": 0, "stars": 0, "latestWar": ""})
         row["rounds"] += 1
-        row["stars"] += int((orient_war_for_clan(war, clan_tag).get("clan") or {}).get("stars") or 0)
+        stars = known_stars(orient_war_for_clan(war, clan_tag).get("clan") or {})
+        row["stars"] += stars if stars is not None else 0
+        row["partial"] = row.get("partial", False) or stars is None
         row["latestWar"] = max(row["latestWar"], war.get("startTime") or "")
     return {**summary, "pastSeasons": sorted(seasons.values(), key=lambda row: row["latestWar"], reverse=True)}
 

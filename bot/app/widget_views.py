@@ -236,13 +236,14 @@ async def view(route, owner, storage, group, fetch):
             d["s"] = "Ожидаем сезон" if data.get("state") == "notInWar" else "Данные пока недоступны"
         button("Таблица", "cwl")
     elif kind == "cwl":
+        from app.ui import cwl_score
         data = await fetch("/cwl")
         n = route.get("round", 0)
         d.update(
             t="🏆 Лига войн",
             k=[
-                ["Место", data.get("currentPlace", "—")],
-                ["Звёзды", data.get("totalStars", "—")],
+                ["Место", cwl_score(data.get("currentPlace"))],
+                ["Звёзды", cwl_score(data.get("totalStars"), partial=data.get("ownScoreComplete") is False or bool(data.get("partial")))],
             ],
         )
         if n:
@@ -254,7 +255,7 @@ async def view(route, owner, storage, group, fetch):
                 [
                     short(w.get("enemy") or "Данных пока нет"),
                     short(w.get("result")),
-                    f"{w.get('stars', '—')} : {w.get('enemyStars', '—')}",
+                    f"{cwl_score(w.get('stars'))} : {cwl_score(w.get('enemyStars'))}",
                 ]
             ]
             button("← Раунд", "cwl", round=max(0, n - 1))
@@ -262,11 +263,12 @@ async def view(route, owner, storage, group, fetch):
             button("Таблица", "cwl")
         else:
             d["l"] = [
-                [row_name(x.get("name")), x.get("place", "—"), x.get("stars", "—"), ""]
+                [row_name(x.get("name")), cwl_score(x.get("place")),
+                 cwl_score(x.get("stars"), partial=x.get("scoreComplete") is False or bool(data.get("missingWars"))), ""]
                 for x in data.get("standings", [])[:8]
             ]
             d["h"] = "Место · ★"
-            d["s"] = "Таблица группы"
+            d["s"] = "Таблица группы · неполные данные" if data.get("standingsComplete") is False else "Таблица группы"
             button("Раунды 1–7", "cwl", round=1)
             button("Звёзды игроков", "cwl_rewards")
             if data.get("state") in {"notInWar", "unavailable"}:

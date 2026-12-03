@@ -23,6 +23,8 @@ def test_budget_refresh_restart_season_and_stale_reader(tmp_path, monkeypatch):
     tick({**group,"seasonId":"two"})
     assert not scout.access(hist.path,"home","one")
     assert len(scout.access(hist.path,"home","two")) == 12
+    tick({"state":"unavailable"})
+    assert len(scout.access(hist.path,"home","two")) == 12
     now[0] += 3*scout.DAY
     tick({"state":"unavailable"})
     assert not scout.access(hist.path,"home","two")

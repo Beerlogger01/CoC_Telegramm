@@ -17,7 +17,9 @@ def access(path, clan, season, updates=(), *, prune=False):
         db.execute("""CREATE TABLE IF NOT EXISTS profiles(clan TEXT,season TEXT,tag TEXT,
                       checked INTEGER,data TEXT, PRIMARY KEY(clan,season,tag))""")
         if prune:
-            db.execute("DELETE FROM profiles WHERE checked<? OR (clan=? AND season<>?)", (now-2*DAY, clan, season))
+            db.execute("DELETE FROM profiles WHERE checked<?", (now-2*DAY,))
+            if season is not None:
+                db.execute("DELETE FROM profiles WHERE clan=? AND season<>?", (clan, season))
         db.executemany("INSERT OR REPLACE INTO profiles VALUES(?,?,?,?,?)",
                        ((clan, season, tag, now, json.dumps(profile)) for tag, profile in updates))
         return {tag: (checked, json.loads(data)) for tag, checked, data in

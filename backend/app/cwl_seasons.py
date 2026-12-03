@@ -140,7 +140,7 @@ class CwlSeasons:
             return None, [], {}
         clan_tags = {row["tag"] for row in group.get("clans") or [] if row.get("tag")}
         # Partial rosters cannot establish a full group fingerprint.
-        fingerprint = "|".join(sorted(clan_tags)) if len(clan_tags) == 8 else None
+        fingerprint = "|".join(sorted(clan_tags)) if len(clan_tags) in {6, 8} else None
         own_slots = {}
         for war in wars:
             tag = war.get("_warTag")
@@ -235,6 +235,14 @@ class CwlSeasons:
             old_war = json.loads(previous[0])
             if war_key(old_war)[1:] != war_key(war)[1:]:
                 return
+            # A response missing a previously observed score or destruction value
+            # must not replace the more complete snapshot (even at finalization).
+            for side in ("clan", "opponent"):
+                incoming = next((war.get(key) or {} for key in ("clan", "opponent")
+                                 if (war.get(key) or {}).get("tag") == old_war[side].get("tag")), {})
+                if any(old_war[side].get(field) is not None and incoming.get(field) is None
+                       for field in ("stars", "destructionPercentage")):
+                    return
             if own or WAR_STATES[war["state"]] == previous[1]:
                 old_attacks = sum(len(m.get("attacks") or []) for side in ("clan", "opponent")
                                   for m in (old_war.get(side) or {}).get("members") or [])

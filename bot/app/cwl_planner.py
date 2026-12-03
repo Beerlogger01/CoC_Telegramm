@@ -152,7 +152,8 @@ def planner_screen(data, view="schedule", number=0, page=0, *, leader=False):
             lines.append(f"Проверка по составам завершённых боёв: {validation['wars']} войн, средняя ошибка {validation['starsMAE']} ⭐ на сторону.")
         lines.append("")
         for item in data["rounds"]:
-            score = f" · {item['stars']}:{item['enemyStars']}" if item.get("stars") is not None else ""
+            score = (" · " + ":".join(str(item[k]) if item.get(k) is not None else "—"
+                                     for k in ("stars", "enemyStars"))) if item.get("state") in {"inWar", "warEnded"} else ""
             lines.append(f"{item['number']}. {_name(item.get('enemyName'))} · {STATES.get(item['state'], 'ожидание')}{score}")
     elif view == "scout":
         opponents = data.get("group") or []
@@ -192,7 +193,8 @@ def planner_screen(data, view="schedule", number=0, page=0, *, leader=False):
         if not row.get("confirmedSchedule"):
             lines.append("Соперник в этом раунде пока не подтверждён.")
         if row.get("state") == "warEnded":
-            lines.append(f"Раунд завершён · {row.get('stars', '—')}:{row.get('enemyStars', '—')} ⭐")
+            score = ":".join(str(row[k]) if row.get(k) is not None else "—" for k in ("stars", "enemyStars"))
+            lines.append(f"Раунд завершён · {score} ⭐")
         elif view == "enemy":
             lines.append(SOURCES.get(row.get("enemySource"), "Сведения о составе пока недоступны."))
             halls = " · ".join(f"TH{th} × {count}" for th, count in row.get("enemyTownHalls", {}).items())

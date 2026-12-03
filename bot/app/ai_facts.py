@@ -170,7 +170,9 @@ def render(data):
     elif source == "cwl":
         lines = [
             f"ЛВК · данные группы CoC · сезон {data.get('seasonId') or NA}",
-            f"Наблюдаемые раунды: {number(data.get('observedRounds'), 7)}. Звёзды клана: {number(data.get('totalStars'))}.",
+            f"Наблюдаемые раунды: {number(data.get('observedRounds'), 7)}. "
+            f"Звёзды клана: {'не менее ' if data.get('ownScoreComplete') is False or data.get('partial') else ''}{number(data.get('totalStars'))}.",
+            *(["Таблица группы неполная; точное место не подтверждено."] if data.get("standingsComplete") is False else []),
         ]
         for p in players:
             current = p.get("current") or {}

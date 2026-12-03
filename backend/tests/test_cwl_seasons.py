@@ -244,3 +244,16 @@ def test_player_archive_observes_only_requested_api_month(tmp_path):
     assert store.observed_stars(CLAN, "2026-11", PLAYER) == {
         "season": "2026-11", "observedRounds": 1, "observedStars": 2}
     assert store.observed_stars(CLAN, "2026-10", PLAYER)["observedStars"] is None
+
+
+def test_missing_scores_do_not_overwrite_complete_enemy_snapshot(tmp_path):
+    history = WarHistory(str(tmp_path / "wars.db"))
+    group = season("2026-11", tags=["#G"])
+    complete = {"_warTag": "#G", "state": "warEnded", "startTime": "20261101T120000Z",
+                "clan": {"tag": "#Y", "stars": 30, "destructionPercentage": 90},
+                "opponent": {"tag": "#Q", "stars": 28, "destructionPercentage": 80}}
+    history.cwl.sync(CLAN, group, [complete])
+    broken = {**complete, "opponent": {"tag": "#Q"}}
+    _, records, _ = history.cwl.sync(CLAN, group, [broken])
+    assert records[0]["opponent"]["stars"] == 28
+    assert records[0]["opponent"]["destructionPercentage"] == 80
