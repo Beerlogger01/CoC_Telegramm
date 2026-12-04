@@ -15,7 +15,9 @@ on:
       - "bot/**"
       - "coc_telegram/**"
       - "deploy/Dockerfile.addon"
-      - "scripts/check_widget_layout.py"
+      - "speech_server/**"
+      - "training/**"
+      - "scripts/**"
       - ".github/workflows/coc-addon.yml"
   workflow_dispatch:
 
@@ -36,10 +38,28 @@ jobs:
           python-version: "3.11"
       - run: pip install -r backend/requirements.txt -r bot/requirements.txt pytest ruff PyYAML
       - run: python -m compileall -q backend bot coc_telegram
-      - run: ruff check backend bot coc_telegram --select F
+      - run: ruff check backend bot coc_telegram scripts speech_server --select F
+      - run: python scripts/prepare_training.py "$RUNNER_TEMP/troubley-splits"
+      - name: Install offline speech codecs for integration tests
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg espeak-ng
+      - run: PYTHONPATH=. python -m pytest -q speech_server/tests
       - run: PYTHONPATH=backend python -m pytest backend/tests -q
       - run: PYTHONPATH=bot python -m pytest bot/tests -q
       - run: PYTHONPATH=. python -m pytest coc_telegram/tests -q
+
+  windows-speech:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: speech_server/requirements*.txt
+      - run: python -m pip install torch==2.10.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install -r speech_server/requirements-asr.txt
+      - run: python -m pip check
+      - run: python -m speech_server.check_cpu
 
   widget-layout:
     runs-on: ubuntu-latest
@@ -60,7 +80,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-    needs: [test, widget-layout]
+    needs: [test, widget-layout, windows-speech]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -36,7 +36,7 @@ for kind in ("buildings", "traps", "troops", "spells", "heroes", "pets", "equipm
         rows.append({k: v for k, v in entry.items() if v is not None})
 catalog = {"revision": REVISION,
            "maxTH": max(r["level"] for r in buildings["Town Hall"]["levels"]), "items": rows}
-Path("bot/app/data/game.json").write_text(json.dumps(catalog, ensure_ascii=False, indent=1) + "\n")
+
 
 # Ship the complete upstream tables separately from the small hot army index.
 # The add-on opens this artifact read-only. Rebuilding never touches user databases.
@@ -73,4 +73,7 @@ with tempfile.TemporaryDirectory(dir=target.parent) as stage:
             assert [json.loads(zlib.decompress(value)) for value, in stored] == entries
         assert {k: json.loads(zlib.decompress(v)) for k,v in db.execute("SELECT * FROM translation")} == translations
         assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    compact = Path(stage) / "game.json"
+    compact.write_text(json.dumps(catalog, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     output.replace(target)
+    compact.replace(target.with_suffix(".json"))

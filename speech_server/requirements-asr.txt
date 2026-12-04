@@ -1,0 +1,4 @@
+-r requirements.txt
+# The nagisa/DyNet Windows wheels used by Qwen's mandatory imports use the NumPy 1.x ABI.
+numpy==1.26.4
+qwen-asr==0.0.6

@@ -1,4 +1,4 @@
-"""Send a bounded, on-demand chat completion to the configured Lemonade server."""
+"""Send a bounded, on-demand chat completion to the configured inference server."""
 
 import asyncio
 import json
@@ -12,7 +12,6 @@ from app.game_terms import TERMS
 
 MAX_REPLY_CHARS = 1800  # Fits one Telegram message even with surrogate pairs.
 MAX_RESPONSE_BYTES = 512_000
-MAX_TOKENS = 500
 PROFANITY = (
     "Отвечай без мата.",
     "Лёгкие подколы без мата. Про атаку на последних секундах: «Успел до сирены»." ,
@@ -38,7 +37,7 @@ DATA_PREFIX = "Отобранные сервером игровые данные
 QUESTION_PREFIX = "\n\nВопрос участника:\n"
 
 
-class LemonadeUnavailable(Exception):
+class InferenceUnavailable(Exception):
     """The request failed without exposing a URL, secret, prompt, or response body."""
 
 
@@ -98,7 +97,7 @@ def evidence_tool(sections):
     }}
 
 
-class LemonadeClient:
+class InferenceClient:
     def __init__(self, settings):
         self.settings = settings
         self.text_only_endpoint = None
@@ -112,7 +111,7 @@ class LemonadeClient:
             or url.query
             or url.fragment
         ):
-            raise LemonadeUnavailable
+            raise InferenceUnavailable
         path = url.path.rstrip("/")
         if not path.endswith("/chat/completions"):
             if not path.endswith("/v1"):
@@ -152,7 +151,7 @@ class LemonadeClient:
 
     async def _request(self, client, endpoint, headers, payload):
         if not self.settings.ai_enabled:
-            raise LemonadeUnavailable
+            raise InferenceUnavailable
         async with client.stream("POST", endpoint, headers=headers, json=payload) as response:
             if response.is_error:
                 prefix = bytearray()
@@ -166,10 +165,10 @@ class LemonadeClient:
             async for chunk in response.aiter_bytes(chunk_size=8192):
                 body.extend(chunk)
                 if len(body) > MAX_RESPONSE_BYTES:
-                    raise LemonadeUnavailable
+                    raise InferenceUnavailable
         message = json.loads(body)["choices"][0]["message"]
         if not isinstance(message, dict):
-            raise LemonadeUnavailable
+            raise InferenceUnavailable
         return message
 
     async def _tool_turn(self, client, endpoint, headers, payload, data, sections, secrets):
@@ -219,14 +218,22 @@ class LemonadeClient:
             messages.append({"role": "tool", "tool_call_id": name, "content": evidence})
         return await self._request(client, endpoint, headers, {**payload, "messages": messages})
 
-    async def complete(self, question, history, data):
+    async def complete(self, question, history, data, *, backend=None):
         model = self.settings.ai_model.strip()
         if not self.settings.ai_enabled or not model:
-            raise LemonadeUnavailable("model")
+            raise InferenceUnavailable("model")
         api_key = self.settings.ai_api_key.get_secret_value().strip()
         secrets = sorted((secret for secret in (
-            api_key, self.settings.telegram_bot_token, os.getenv("COC_TOKEN"), os.getenv("COC_PASSWORD"),
+            api_key, self.settings.ai_speech_api_key.get_secret_value(), self.settings.telegram_bot_token, os.getenv("COC_TOKEN"), os.getenv("COC_PASSWORD"),
         ) if secret), key=len, reverse=True)
+        # Only server-created projections may be delivered for a catalog fact. A model
+        # can select the focus but never replace a value, even with a fluent nonnumeric claim.
+        projections = data.get("groundedChoices") or {}
+        if projections:
+            history = []
+            if len(projections) == 1:
+                return redact(next(iter(projections.values())), secrets)[:MAX_REPLY_CHARS]
+            data = {**data, "format":"Выбери до трёх подходящих ключей groundedChoices в порядке важности. Верни только ключи через пробел."}
         headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
         timeout = self.settings.ai_timeout_seconds
         try:
@@ -237,9 +244,37 @@ class LemonadeClient:
                 timeout=httpx.Timeout(timeout, connect=min(timeout, 3)),
                 follow_redirects=False, trust_env=False,
             ) as client:
-                common = {"model": model, "max_tokens": MAX_TOKENS, "stream": False}
+                common = {"model": model, "max_tokens": self.settings.ai_max_tokens, "stream": False}
+                if self.settings.ai_temperature is not None:
+                    common["temperature"] = self.settings.ai_temperature
                 message = None
-                if sections and self.text_only_endpoint != identity:
+                if backend and not projections and self.settings.ai_tools_enabled and self.text_only_endpoint != identity:
+                    from app.assistant_tools import definitions, dispatch
+                    messages = self.messages(question,history,data,secrets=secrets)
+                    try:
+                        message = await self._request(client,endpoint,headers,{**common,"messages":messages,"tools":definitions()})
+                        if calls := message.get("tool_calls"):
+                            try:
+                                evidence = await dispatch(calls,backend)
+                            except (httpx.HTTPError, TimeoutError, RuntimeError):
+                                return "Не удалось получить подтверждённые данные инструмента. Повтори запрос позже."
+                            except (KeyError,AttributeError,TypeError,ValueError):
+                                raise InferenceUnavailable("invalid") from None
+                            parts = []
+                            for block in evidence:
+                                if "answer" in block:
+                                    parts.append(block["answer"])
+                                elif block.get("matches"):
+                                    from app.knowledge import format_facts
+                                    parts.append(format_facts(block))
+                                else:
+                                    parts.append("В локальном каталоге нет подходящего объекта.")
+                            return redact("\n".join(parts), secrets)[:MAX_REPLY_CHARS]
+                    except httpx.HTTPStatusError as exc:
+                        if exc.response.status_code not in {400,422,501}:
+                            raise
+                        self.text_only_endpoint = identity
+                if message is None and not projections and self.settings.ai_tools_enabled and sections and self.text_only_endpoint != identity:
                     summary = {k: v for k, v in data.items() if k not in sections}
                     summary["availableEvidence"] = sections
                     payload = {**common, "messages": self.messages(question, history, summary, secrets=secrets)}
@@ -253,8 +288,14 @@ class LemonadeClient:
                     messages = self.messages(question, history, data, secrets=secrets)
                     message = await self._request(client, endpoint, headers, {**common, "messages": messages})
                 content = message.get("content")
-                if message.get("tool_calls") or not isinstance(content, str) or not content.strip():
-                    raise LemonadeUnavailable
+                if projections:
+                    keys = content.split() if isinstance(content, str) and not message.get("tool_calls") else []
+                    if not 1 <= len(keys) <= 3 or any(k not in projections for k in keys):
+                        keys = [next(iter(projections))]
+                    parts = list(dict.fromkeys(projections[k] for k in keys))
+                    content = "\n".join(p for p in parts if not any(p != q and p in q for q in parts))
+                elif message.get("tool_calls") or not isinstance(content, str) or not content.strip():
+                    raise InferenceUnavailable
                 answer = redact(content.strip(), secrets)
                 if len(answer) <= MAX_REPLY_CHARS:
                     return answer
@@ -271,11 +312,11 @@ class LemonadeClient:
                     reason = "context"
                 elif b"model" in body:
                     reason = "model"
-            raise LemonadeUnavailable(reason or ("server" if code >= 500 else "request")) from None
+            raise InferenceUnavailable(reason or ("server" if code >= 500 else "request")) from None
         except (httpx.NetworkError, httpx.ConnectTimeout) as exc:
-            raise LemonadeUnavailable("offline") from exc
+            raise InferenceUnavailable("offline") from exc
         except (TimeoutError, httpx.TimeoutException) as exc:
-            raise LemonadeUnavailable("timeout") from exc
+            raise InferenceUnavailable("timeout") from exc
         except (httpx.HTTPError, httpx.InvalidURL, ValueError, UnicodeError,
                 KeyError, TypeError, IndexError, AttributeError) as exc:
-            raise LemonadeUnavailable("invalid") from exc
+            raise InferenceUnavailable("invalid") from exc

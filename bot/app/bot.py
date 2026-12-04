@@ -226,7 +226,7 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         "/hall — зал славы клана\n"
         "/cwl — 7 войн ЛВК и место по звёздам\n"
         "/army TH16 метатели — состав и ссылка копирования\n"
-        "/guide метатель — игровой справочник\n"
+        "/guide метатель — игровой справочник\n/ore предмет 1–3 — стоимость снаряжения\n/upgrade объект 1–3 — время и ресурсы\n"
         "/cwlplan — соперники, составы и ротация ЛВК\n"
         "/cwlentry — предварительная заявка будущего сезона\n"
         "/cwlready 2 #ТЕГ ready — готовность к раунду\n"
@@ -1258,6 +1258,11 @@ async def menu_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     await acknowledge(update)
     action = callback_data(update)
     cancel_input_modes(context)
+    if action == "menu_economy":
+        await send_or_edit_message(update, "Расход руды и срок накопления\n/ore Ледяная стрела 1–3 запас 0/0/0 доход 100/5/1\n"
+                                   "Звёздный бонус — /ore бонус TH16\nВремя и ресурсы улучшения — /upgrade Военный лагерь 1–3\nЛичный план в личке — /upgrade мой план",
+                                   reply_markup=back_buttons("menu_community"))
+        return
     if action == "menu_ai":
         await ai_menu(update, context)
         return
@@ -2329,6 +2334,28 @@ async def cwl_entry(update, context):
     await send_or_edit_message(update, "\n".join(lines))
 
 
+async def ore_command(update, context):
+    from app.economy import ore_answer
+    await update.effective_message.reply_text(ore_answer(" ".join(context.args)), parse_mode=None)
+
+
+async def upgrade_command(update, context):
+    from app.economy import account_development, upgrade_answer
+    query = " ".join(context.args)
+    if query.casefold().startswith(("мой план", "план аккаунта")):
+        scope = (update.effective_chat.id, update.effective_message.message_thread_id)
+        previous = context.user_data.get("army_contexts", {}).get(scope, {})
+        try:
+            async with asyncio.timeout(12):
+                answer = await account_development(query,previous,context.application.bot_data["storage"],settings.clan_group_id or 0,
+                                                   update.effective_user.id,fetch_for_operations,update.effective_chat.type=="private")
+        except (httpx.HTTPError,RuntimeError,TimeoutError):
+            answer = "Профиль временно недоступен. Ручной расчёт по уровням доступен через /upgrade."
+    else:
+        answer = upgrade_answer(query)
+    await update.effective_message.reply_text(answer, parse_mode=None)
+
+
 async def game_reference(update, context):
     from app.game_knowledge import card
     name = " ".join(context.args).casefold()
@@ -2341,11 +2368,17 @@ async def army_command(update, context):
     private = update.effective_chat.type == "private"
     try:
         async with asyncio.timeout(12):
-            answer, state = await army("армия " + " ".join(context.args).casefold(), context.user_data.get("army_command", {}) if private else {},
-                                   fetch_for_operations, context.application.bot_data["storage"] if private else None,
-                                   settings.clan_group_id or 0, update.effective_user.id)
-        if private:
-            context.user_data["army_command"] = state
+            key = (update.effective_chat.id, update.effective_message.message_thread_id)
+            conversations = context.user_data.setdefault("army_contexts", {})
+            previous = conversations.get(key, {})
+            question = " ".join(context.args)
+            bindings = context.application.bot_data["storage"] if private else None
+            args = (previous, fetch_for_operations, bindings, settings.clan_group_id or 0, update.effective_user.id)
+            loadout = await army(question, *args) if previous else None
+            answer, state = loadout or await army("армия " + question, *args)
+            conversations[key] = state
+            if len(conversations) > 16:
+                conversations.pop(next(iter(conversations)))
     except (httpx.HTTPError, RuntimeError, TimeoutError):
         answer = "Профиль недоступен. Укажи ратушу вручную, например /army TH16 метатели."
     await update.effective_message.reply_text(answer, parse_mode=None)
@@ -2378,6 +2411,8 @@ def register_handlers(application):
     application.add_handler(CommandHandler("war", war))
     application.add_handler(CommandHandler("nextwar", next_war_analysis))
     application.add_handler(CommandHandler("cwl", cwl))
+    application.add_handler(CommandHandler("ore", ore_command))
+    application.add_handler(CommandHandler("upgrade", upgrade_command))
     application.add_handler(CommandHandler("guide", game_reference))
     application.add_handler(CommandHandler("army", army_command))
     application.add_handler(CommandHandler(["cwlplan", "strategy"], planner.command))
@@ -2409,6 +2444,8 @@ def register_handlers(application):
     application.add_handler(CommandHandler("profile", profile))
     application.add_handler(CommandHandler("settings", settings_info))
     application.add_handler(CallbackQueryHandler(dispatch_callback))
+
+    application.add_handler(MessageHandler(filters.VOICE, application.bot_data["ai"].handle_voice))
 
     # One router avoids two handlers replying to a successful token message.
     application.add_handler(

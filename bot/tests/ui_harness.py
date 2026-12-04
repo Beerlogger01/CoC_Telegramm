@@ -90,10 +90,10 @@ class TelegramTransport(BaseRequest):
                 "first_name": "Trobley",
                 "username": "OfflineClanBot",
             }
-        elif name in {"sendMessage", "editMessageText", "editMessageReplyMarkup"}:
+        elif name in {"sendMessage", "sendVoice", "editMessageText", "editMessageReplyMarkup"}:
             validate_message(params)
             chat_id = int(params["chat_id"])
-            if name == "sendMessage":
+            if name in {"sendMessage", "sendVoice"}:
                 self.counter += 1
                 mid = self.counter
                 result = {
@@ -105,6 +105,8 @@ class TelegramTransport(BaseRequest):
                     },
                     "from": {"id": 999, "is_bot": True, "first_name": "Trobley"},
                 }
+                if name == "sendVoice":
+                    result["voice"] = {"file_id":"sent","file_unique_id":"sent","duration":2}
                 if "message_thread_id" in params:
                     result.update(is_topic_message=True, message_thread_id=params["message_thread_id"])
             else:

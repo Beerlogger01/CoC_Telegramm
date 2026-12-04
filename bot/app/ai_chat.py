@@ -16,7 +16,8 @@ from telegram import Message, InlineKeyboardButton, InlineKeyboardMarkup, LinkPr
 from telegram.error import TelegramError
 
 from app.ai_analytics import gather_ai_context
-from app.lemonade import LemonadeClient, LemonadeUnavailable
+from app.speech import SpeechClient, SpeechError
+from app.inference import InferenceClient, InferenceUnavailable
 from app.navigation import acknowledge, callback_data, cancel_input_modes, navigator, page_index, screen_key
 
 logger = logging.getLogger(__name__)
@@ -55,11 +56,13 @@ class AIChat:
         self.backend = backend
         self.bindings_store = bindings_store
         self.plan_loader = plan_loader
-        self.lemonade = LemonadeClient(settings)
+        self.inference = InferenceClient(settings)
+        self.speech = SpeechClient(settings)
         self.sessions: OrderedDict[tuple, ChatSession] = OrderedDict()
         self.processed_updates = deque(maxlen=512)
         self.request_times: OrderedDict[int, deque[float]] = OrderedDict()
         self.tasks: set[asyncio.Task] = set()
+        self.cleanup_tasks: set[asyncio.Task] = set()
         self.answers: deque[tuple[int, int]] = deque(maxlen=256)
 
     def allows(self, update):
@@ -97,9 +100,9 @@ class AIChat:
         if session := self.sessions.pop(key, None):
             if session.control:
                 cleanup = asyncio.create_task(self._remove_button(session.control))
-                self.tasks.add(cleanup)
-                cleanup.add_done_callback(self.tasks.discard)
-            if session.task is not None:
+                self.cleanup_tasks.add(cleanup)
+                cleanup.add_done_callback(self.cleanup_tasks.discard)
+            if session.task is not None and session.task is not asyncio.current_task():
                 session.task.cancel()
             return True
         return False
@@ -107,7 +110,7 @@ class AIChat:
     async def close(self):
         for key in tuple(self.sessions):
             self._stop(key)
-        await asyncio.gather(*self.tasks, return_exceptions=True)
+        await asyncio.gather(*self.tasks, *self.cleanup_tasks, return_exceptions=True)
 
     def is_ai_reply(self, message):
         parent = message.reply_to_message
@@ -140,12 +143,15 @@ class AIChat:
         with suppress(TelegramError):
             await message.edit_reply_markup(reply_markup=None)
 
-    async def _reply(self, update, text, *, transient=False):
+    async def _reply(self, update, text, *, transient=False, audio=None):
         session = self._active(screen_key(update))
         markup = InlineKeyboardMarkup([[InlineKeyboardButton("Завершить чат", callback_data="ai-end:" + session.button_id)]]) if session else None
-        result = await update.effective_message.reply_text(
-            text, parse_mode=None, reply_markup=markup, link_preview_options=LinkPreviewOptions(is_disabled=True)
-        )
+        if audio is None:
+            result = await update.effective_message.reply_text(
+                text, parse_mode=None, reply_markup=markup, link_preview_options=LinkPreviewOptions(is_disabled=True)
+            )
+        else:
+            result = await update.effective_message.reply_voice(audio, reply_markup=markup)
         self.answers.append((result.chat.id, result.message_id))
         if session:
             if transient:
@@ -169,6 +175,8 @@ class AIChat:
                 "🤖 AI-чат начат. Пиши обычными сообщениями. "
                 "Чтобы закончить, напиши «выключись» или /ai off."
             )
+            if self.settings.ai_voice_enabled:
+                text += " Голосовые до 60 секунд распознаются на настроенном речевом сервере."
             if update.effective_chat.type != "private":
                 text += " Ответы видны участникам группы."
         elif stopped:
@@ -224,6 +232,22 @@ class AIChat:
                 await self._show_picker(update, picker)
             elif action[1] == "pick" and index < len(picker.choices):
                 await self._queue(update, context, key, session, picker.choices[index][1])
+
+    async def handle_voice(self, update, context):
+        message = update.message
+        if not (self.settings.ai_voice_enabled and self.allows(update) and message and message.voice):
+            return
+        if message.sender_chat or message.forward_origin or any(context.user_data.get(k) for k in ("awaiting_player_token","awaiting_tag")):
+            return
+        key = screen_key(update)
+        if context.user_data.get("draft_screen") == key:
+            return
+        session = self._active(key)
+        if not session or update.update_id in self.processed_updates:
+            return
+        self.processed_updates.append(update.update_id)
+        session.touched = monotonic()
+        await self._queue(update,context,key,session,None)
 
     async def handle_text(self, update, context, *, allow_question=True):
         message = update.message
@@ -299,7 +323,7 @@ class AIChat:
         if busy and session.pending is not None:
             await self._reply(update, "Один вопрос уже в очереди. Подожди ответа или заверши чат.")
             return
-        if not busy and len(self.tasks) >= self.settings.ai_max_parallel:
+        if not busy and sum(not task.done() for task in self.tasks) >= self.settings.ai_max_parallel:
             await self._reply(update, "🤖 AI занят. Повтори вопрос через несколько секунд.")
             if session.picker and update.callback_query:
                 await self._show_picker(update, session.picker)
@@ -337,8 +361,9 @@ class AIChat:
         session.task.add_done_callback(self.tasks.discard)
 
     async def _respond(self, update, context, key, session, question):
+        voice_turn = question is None
         picker = None
-        phase = "backend"
+        phase = "speech" if voice_turn else "backend"
         started = data_started = monotonic()
         backend_done = None
         progress_started = False
@@ -349,13 +374,24 @@ class AIChat:
             await asyncio.sleep(1.5)
             if self.sessions.get(key) is session:
                 progress_started = True
-                await self._reply(update, "Получаю статистику…" if phase == "backend" else "Анализирую…",
+                await self._reply(update, {"backend":"Получаю статистику…","speech":"Распознаю голосовое…"}.get(phase,"Анализирую…"),
                                   transient=True)
 
         notice = asyncio.create_task(progress())
-        pause = False
+        degraded = False
         model_context = {}
         try:
+            if voice_turn:
+                question = await self.speech.transcribe(update.message.voice)
+                if self.sessions.get(key) is not session or not self.allows(update):
+                    return
+                spoken = " ".join(question.casefold().rstrip(".!?…").split())
+                if spoken in STOP_WORDS or spoken == "/ai off":
+                    self._stop(key)
+                    await self._reply(update,"AI-чат завершён.")
+                    return
+                if question.startswith("/"):
+                    raise SpeechError("Команды отправляй текстом.")
             async with asyncio.timeout(self.settings.ai_timeout_seconds + 20):
                 if update.callback_query:
                     await self._panel(update, active=True)
@@ -366,10 +402,10 @@ class AIChat:
                 if needs_round_interpretation(normalized, session.analytics) and not round_task(normalized, session.analytics):
                     phase = "model"
                     try:
-                        choice = await self.lemonade.complete(question, [], {
+                        choice = await self.inference.complete(question, [], {
                             "format":"Продолжение беседы о текущей ЛВК. Выбери только код задачи: ceiling (можем догнать по звёздам), unused (оставшиеся атаки), performance (причины счёта), overview (положение клана), scout (следующий соперник)."
                         })
-                    except LemonadeUnavailable:
+                    except InferenceUnavailable:
                         choice = "overview"
                     round_choice = choice.strip().lower()
                     if round_choice not in {"ceiling","unused","performance","overview","scout"}:
@@ -400,7 +436,7 @@ class AIChat:
                     options = interpretations(result.data)
                     if len(options) > 1:
                         try:
-                            choice = await self.lemonade.complete(
+                            choice = await self.inference.complete(
                                 question, [], {"observations": answer, **options,
                                 "format": "Сопоставь наблюдения с вопросом. Верни до трёх ключей подходящих выводов в порядке важности через пробел."})
                             keys = list(dict.fromkeys(choice.split()))
@@ -410,30 +446,36 @@ class AIChat:
                                     answer = summary
                                 else:
                                     answer = summary + "\n\n" + answer
-                        except LemonadeUnavailable as exc:
-                            pause = bool(exc.args and exc.args[0] in {"offline", "timeout", "model", "auth", "server"})
+                        except InferenceUnavailable as exc:
+                            degraded = bool(exc.args and exc.args[0] in {"offline", "timeout", "model", "auth", "server"})
                 elif not answer:
                     phase = "model"
                     model_context = dict(result.model_context)
+                    use_tools = not model_context
+                    if use_tools:
+                        from app.knowledge import reference
+                        model_context.update(await asyncio.to_thread(reference, question))
                     if session.brief:
                         model_context["style"] = "Ответь в одном-двух предложениях."
-                    answer = await self.lemonade.complete(question, session.history, model_context)
+                    answer = await self.inference.complete(question, session.history, model_context, backend=self.backend if use_tools else None)
                     answer = re.sub(r"\*\*(.+?)\*\*", r"\1", answer, flags=re.S)
                     session.history.append((question, answer))
-        except LemonadeUnavailable as exc:
+        except SpeechError as exc:
+            answer = str(exc)
+        except InferenceUnavailable as exc:
             reason = exc.args[0] if exc.args else "invalid"
             messages = {"offline": "Нет соединения с ноутбуком.", "auth": "Сервер отклонил API-ключ.",
                         "model": "Проверь выбранную модель и адрес API.", "context": "Превышен размер контекста.",
                         "server":"Ошибка сервера модели.", "request":"Сервер отклонил запрос.",
                         "timeout":"Истекло время генерации.", "invalid":"Некорректный ответ модели."}
-            pause = reason in {"offline", "timeout", "model", "auth", "server"}
+            degraded = reason in {"offline", "timeout", "model", "auth", "server"}
             answer = "AI недоступен. " + messages.get(reason, messages["invalid"])
             if reference := model_context.get("gameReference"):
                 answer += "\n\nПроверенная справка:\n" + reference
             logger.warning("AI request failed: %s", reason)
         except (httpx.HTTPError, TimeoutError, RuntimeError):
             answer = "Статистика CoC временно недоступна." if phase == "backend" else "Истекло время генерации."
-            pause = phase == "model"
+            degraded = phase == "model"
             logger.warning("AI request failed during %s", phase)
         except Exception as exc:
             logger.warning("AI chat request failed (%s)", type(exc).__name__)
@@ -456,17 +498,15 @@ class AIChat:
         if self.sessions.get(key) is not session or not self.allows(update):
             return
         delivered = False
+        text_message = None
         try:
-            if pause:
-                self.sessions.pop(key, None)
-                answer += " Чат завершён. Для новой попытки открой /ai."
-                if session.pending:
-                    answer += " Вопрос из очереди отменён."
+            if degraded:
+                answer += " Можно продолжать: справочник и статистика доступны, следующий вопрос снова попробует подключиться."
             if picker:
                 session.picker = picker
                 await self._show_picker(update, picker)
             else:
-                await self._reply(update, answer)
+                text_message = await self._reply(update, answer)
             delivered = True
         except TelegramError as exc:
             logger.warning("Could not deliver AI reply (%s)", type(exc).__name__)
@@ -486,3 +526,13 @@ class AIChat:
                 else:
                     with suppress(TelegramError):
                         await waiting.delete()
+
+
+        if (voice_turn and text_message and phase != "speech" and not degraded and self.settings.ai_tts_enabled
+                and self.allows(update) and self.sessions.get(key) is session and session.control is text_message):
+            try:
+                audio = await self.speech.speak(answer)
+                if self.allows(update) and self.sessions.get(key) is session and session.control is text_message:
+                    await self._reply(update, "", audio=audio)
+            except (SpeechError, TelegramError):
+                logger.info("Voice synthesis unavailable; text already delivered")
