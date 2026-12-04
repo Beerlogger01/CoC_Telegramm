@@ -16,6 +16,7 @@ from telegram import Message, InlineKeyboardButton, InlineKeyboardMarkup, LinkPr
 from telegram.error import TelegramError
 
 from app.ai_analytics import gather_ai_context
+from app.speech import SpeechClient, SpeechError
 from app.inference import InferenceClient, InferenceUnavailable
 from app.navigation import acknowledge, callback_data, cancel_input_modes, navigator, page_index, screen_key
 
@@ -56,6 +57,7 @@ class AIChat:
         self.bindings_store = bindings_store
         self.plan_loader = plan_loader
         self.inference = InferenceClient(settings)
+        self.speech = SpeechClient(settings)
         self.sessions: OrderedDict[tuple, ChatSession] = OrderedDict()
         self.processed_updates = deque(maxlen=512)
         self.request_times: OrderedDict[int, deque[float]] = OrderedDict()
@@ -99,7 +101,7 @@ class AIChat:
                 cleanup = asyncio.create_task(self._remove_button(session.control))
                 self.tasks.add(cleanup)
                 cleanup.add_done_callback(self.tasks.discard)
-            if session.task is not None:
+            if session.task is not None and session.task is not asyncio.current_task():
                 session.task.cancel()
             return True
         return False
@@ -140,12 +142,15 @@ class AIChat:
         with suppress(TelegramError):
             await message.edit_reply_markup(reply_markup=None)
 
-    async def _reply(self, update, text, *, transient=False):
+    async def _reply(self, update, text, *, transient=False, audio=None):
         session = self._active(screen_key(update))
         markup = InlineKeyboardMarkup([[InlineKeyboardButton("Завершить чат", callback_data="ai-end:" + session.button_id)]]) if session else None
-        result = await update.effective_message.reply_text(
-            text, parse_mode=None, reply_markup=markup, link_preview_options=LinkPreviewOptions(is_disabled=True)
-        )
+        if audio is None:
+            result = await update.effective_message.reply_text(
+                text, parse_mode=None, reply_markup=markup, link_preview_options=LinkPreviewOptions(is_disabled=True)
+            )
+        else:
+            result = await update.effective_message.reply_voice(audio, reply_markup=markup)
         self.answers.append((result.chat.id, result.message_id))
         if session:
             if transient:
@@ -169,6 +174,8 @@ class AIChat:
                 "🤖 AI-чат начат. Пиши обычными сообщениями. "
                 "Чтобы закончить, напиши «выключись» или /ai off."
             )
+            if self.settings.ai_voice_enabled:
+                text += " Голосовые до 60 секунд распознаются на настроенном речевом сервере."
             if update.effective_chat.type != "private":
                 text += " Ответы видны участникам группы."
         elif stopped:
@@ -224,6 +231,22 @@ class AIChat:
                 await self._show_picker(update, picker)
             elif action[1] == "pick" and index < len(picker.choices):
                 await self._queue(update, context, key, session, picker.choices[index][1])
+
+    async def handle_voice(self, update, context):
+        message = update.message
+        if not (self.settings.ai_voice_enabled and self.allows(update) and message and message.voice):
+            return
+        if message.sender_chat or message.forward_origin or any(context.user_data.get(k) for k in ("awaiting_player_token","awaiting_tag")):
+            return
+        key = screen_key(update)
+        if context.user_data.get("draft_screen") == key:
+            return
+        session = self._active(key)
+        if not session or update.update_id in self.processed_updates:
+            return
+        self.processed_updates.append(update.update_id)
+        session.touched = monotonic()
+        await self._queue(update,context,key,session,None)
 
     async def handle_text(self, update, context, *, allow_question=True):
         message = update.message
@@ -337,8 +360,9 @@ class AIChat:
         session.task.add_done_callback(self.tasks.discard)
 
     async def _respond(self, update, context, key, session, question):
+        voice_turn = question is None
         picker = None
-        phase = "backend"
+        phase = "speech" if voice_turn else "backend"
         started = data_started = monotonic()
         backend_done = None
         progress_started = False
@@ -349,13 +373,24 @@ class AIChat:
             await asyncio.sleep(1.5)
             if self.sessions.get(key) is session:
                 progress_started = True
-                await self._reply(update, "Получаю статистику…" if phase == "backend" else "Анализирую…",
+                await self._reply(update, {"backend":"Получаю статистику…","speech":"Распознаю голосовое…"}.get(phase,"Анализирую…"),
                                   transient=True)
 
         notice = asyncio.create_task(progress())
         degraded = False
         model_context = {}
         try:
+            if voice_turn:
+                question = await self.speech.transcribe(update.message.voice)
+                if self.sessions.get(key) is not session or not self.allows(update):
+                    return
+                spoken = " ".join(question.casefold().rstrip(".!?…").split())
+                if spoken in STOP_WORDS or spoken == "/ai off":
+                    self._stop(key)
+                    await self._reply(update,"AI-чат завершён.")
+                    return
+                if question.startswith("/"):
+                    raise SpeechError("Команды отправляй текстом.")
             async with asyncio.timeout(self.settings.ai_timeout_seconds + 20):
                 if update.callback_query:
                     await self._panel(update, active=True)
@@ -424,6 +459,8 @@ class AIChat:
                     answer = await self.inference.complete(question, session.history, model_context, backend=self.backend if use_tools else None)
                     answer = re.sub(r"\*\*(.+?)\*\*", r"\1", answer, flags=re.S)
                     session.history.append((question, answer))
+        except SpeechError as exc:
+            answer = str(exc)
         except InferenceUnavailable as exc:
             reason = exc.args[0] if exc.args else "invalid"
             messages = {"offline": "Нет соединения с ноутбуком.", "auth": "Сервер отклонил API-ключ.",
@@ -460,6 +497,7 @@ class AIChat:
         if self.sessions.get(key) is not session or not self.allows(update):
             return
         delivered = False
+        text_message = None
         try:
             if degraded:
                 answer += " Можно продолжать: справочник и статистика доступны, следующий вопрос снова попробует подключиться."
@@ -467,7 +505,7 @@ class AIChat:
                 session.picker = picker
                 await self._show_picker(update, picker)
             else:
-                await self._reply(update, answer)
+                text_message = await self._reply(update, answer)
             delivered = True
         except TelegramError as exc:
             logger.warning("Could not deliver AI reply (%s)", type(exc).__name__)
@@ -487,3 +525,13 @@ class AIChat:
                 else:
                     with suppress(TelegramError):
                         await waiting.delete()
+
+
+        if (voice_turn and text_message and phase != "speech" and not degraded and self.settings.ai_tts_enabled
+                and self.allows(update) and self.sessions.get(key) is session and session.control is text_message):
+            try:
+                audio = await self.speech.speak(answer)
+                if self.allows(update) and self.sessions.get(key) is session and session.control is text_message:
+                    await self._reply(update, "", audio=audio)
+            except (SpeechError, TelegramError):
+                logger.info("Voice synthesis unavailable; text already delivered")

@@ -50,6 +50,11 @@ options:
   ai_requests_per_minute: 8
   ai_max_parallel: 2
   ai_max_tokens: 500
+  ai_voice_enabled: false
+  ai_tts_enabled: false
+  ai_voice_terms: ""
+  ai_speech_url: ""
+  ai_speech_api_key: ""
   ai_tools_enabled: true
 schema:
   telegram_bot_token: password
@@ -90,4 +95,9 @@ schema:
   ai_requests_per_minute: int(1,60)
   ai_max_parallel: int(1,10)
   ai_max_tokens: int(32,4096)
+  ai_voice_enabled: bool
+  ai_tts_enabled: bool
+  ai_voice_terms: str?
+  ai_speech_url: str?
+  ai_speech_api_key: password?
   ai_tools_enabled: bool

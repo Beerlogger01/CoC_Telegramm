@@ -224,8 +224,16 @@ class InferenceClient:
             raise InferenceUnavailable("model")
         api_key = self.settings.ai_api_key.get_secret_value().strip()
         secrets = sorted((secret for secret in (
-            api_key, self.settings.telegram_bot_token, os.getenv("COC_TOKEN"), os.getenv("COC_PASSWORD"),
+            api_key, self.settings.ai_speech_api_key.get_secret_value(), self.settings.telegram_bot_token, os.getenv("COC_TOKEN"), os.getenv("COC_PASSWORD"),
         ) if secret), key=len, reverse=True)
+        # Only server-created projections may be delivered for a catalog fact. A model
+        # can select the focus but never replace a value, even with a fluent nonnumeric claim.
+        projections = data.get("groundedChoices") or {}
+        if projections:
+            history = []
+            if len(projections) == 1 and backend is None:
+                return redact(next(iter(projections.values())), secrets)[:MAX_REPLY_CHARS]
+            data = {**data, "format":"Выбери один ключ groundedChoices для вопроса. Если нужны данные клана, вызови доступный инструмент. Верни только ключ."}
         headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
         timeout = self.settings.ai_timeout_seconds
         try:
@@ -248,6 +256,8 @@ class InferenceClient:
                         if calls := message.get("tool_calls"):
                             try:
                                 evidence = await dispatch(calls,backend)
+                            except (httpx.HTTPError, TimeoutError, RuntimeError):
+                                return "Не удалось получить подтверждённые данные инструмента. Повтори запрос позже."
                             except (KeyError,AttributeError,TypeError,ValueError):
                                 raise InferenceUnavailable("invalid") from None
                             parts = []
@@ -264,7 +274,7 @@ class InferenceClient:
                         if exc.response.status_code not in {400,422,501}:
                             raise
                         self.text_only_endpoint = identity
-                if message is None and self.settings.ai_tools_enabled and sections and self.text_only_endpoint != identity:
+                if message is None and not projections and self.settings.ai_tools_enabled and sections and self.text_only_endpoint != identity:
                     summary = {k: v for k, v in data.items() if k not in sections}
                     summary["availableEvidence"] = sections
                     payload = {**common, "messages": self.messages(question, history, summary, secrets=secrets)}
@@ -274,12 +284,16 @@ class InferenceClient:
                         if exc.response.status_code not in {400, 422, 501}:
                             raise
                         self.text_only_endpoint = identity
+                if projections and message is None and len(projections) == 1:
+                    return redact(next(iter(projections.values())), secrets)[:MAX_REPLY_CHARS]
                 if message is None or (sections and message.get("tool_calls")):
                     messages = self.messages(question, history, data, secrets=secrets)
                     message = await self._request(client, endpoint, headers, {**common, "messages": messages})
                 content = message.get("content")
                 if message.get("tool_calls") or not isinstance(content, str) or not content.strip():
                     raise InferenceUnavailable
+                if projections:
+                    content = projections.get(content.strip(), next(iter(projections.values())))
                 answer = redact(content.strip(), secrets)
                 if len(answer) <= MAX_REPLY_CHARS:
                     return answer

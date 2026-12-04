@@ -49,6 +49,16 @@ configuration:
     name: Максимальный размер контекста AI (символов)
   ai_tools_enabled:
     name: Разрешить инструменты модели
+  ai_voice_enabled:
+    name: Распознавать голосовые в активном AI-чате
+  ai_tts_enabled:
+    name: Озвучивать ответы на голосовые
+  ai_voice_terms:
+    name: Подсказки распознаванию (ники и игровые термины)
+  ai_speech_url:
+    name: Адрес речевого сервера в LAN
+  ai_speech_api_key:
+    name: Ключ речевого сервера
   ai_max_tokens:
     name: Максимум токенов ответа
   ai_max_parallel:

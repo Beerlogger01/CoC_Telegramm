@@ -2433,6 +2433,8 @@ def register_handlers(application):
     application.add_handler(CommandHandler("settings", settings_info))
     application.add_handler(CallbackQueryHandler(dispatch_callback))
 
+    application.add_handler(MessageHandler(filters.VOICE, application.bot_data["ai"].handle_voice))
+
     # One router avoids two handlers replying to a successful token message.
     application.add_handler(
         MessageHandler(filters.TEXT & ~filters.COMMAND & filters.ChatType.PRIVATE, private_text_router),

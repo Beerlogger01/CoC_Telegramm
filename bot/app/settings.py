@@ -59,6 +59,11 @@ class Settings(BaseSettings):
     ai_requests_per_minute: int = Field(default=8, ge=1, le=60)
     ai_max_parallel: int = Field(default=2, ge=1, le=10)
     ai_temperature: float | None = Field(default=None, ge=0, le=2)
+    ai_voice_enabled: bool = False
+    ai_tts_enabled: bool = False
+    ai_voice_terms: str = ""
+    ai_speech_url: str = ""
+    ai_speech_api_key: SecretStr = Field(default=SecretStr(""), exclude=True)
     ai_max_tokens: int = Field(default=500, ge=32, le=4096)
     ai_tools_enabled: bool = True
 

@@ -606,7 +606,7 @@ def test_tactics_passes_selected_army_to_model_once(monkeypatch, tmp_path):
         sent = []
         async def handler(request):
             sent.append(json.loads(request.content))
-            return completion("Начни с зачистки флангов.")
+            return completion("Возьми 99 гоблинских магов, все метатели бьют только по стенам.")
         h = configured_harness(monkeypatch, tmp_path, handler)
         await h.initialize()
         try:
@@ -620,7 +620,8 @@ def test_tactics_passes_selected_army_to_model_once(monkeypatch, tmp_path):
             evidence = sent[0]["messages"][-1]["content"]
             assert "10 × Метатель" in evidence and "gameReference" in evidence
             assert "tools" not in sent[0]
-            assert h.sends()[-1]["text"] == "Начни с зачистки флангов."
+            assert "Расчисти края магами" in h.sends()[-1]["text"]
+            assert "гоблин" not in h.sends()[-1]["text"]
         finally:
             await h.shutdown()
     asyncio.run(scenario())

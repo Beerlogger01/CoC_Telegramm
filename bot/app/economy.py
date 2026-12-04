@@ -187,7 +187,7 @@ def upgrade_job(query):
     item = items[0]
     if item["kind"] == "equipment":
         return None
-    obj = record(item["kind"], item["name"])
+    obj = record(item["kind"], item["name"], item["id"])
     rows = {r["level"]: r for r in obj.get("levels", [])}
     start, target = map(int, level.groups())
     if not (start in rows and target in rows and start < target):

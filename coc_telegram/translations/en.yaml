@@ -49,6 +49,16 @@ configuration:
     name: AI prompt size limit (characters)
   ai_tools_enabled:
     name: Enable model tools
+  ai_voice_enabled:
+    name: Transcribe voice notes in active chats
+  ai_tts_enabled:
+    name: Speak replies to voice notes
+  ai_voice_terms:
+    name: Vocabulary hints for speech recognition
+  ai_speech_url:
+    name: Speech worker LAN URL
+  ai_speech_api_key:
+    name: Speech worker API key
   ai_max_tokens:
     name: Maximum response tokens
   ai_max_parallel:

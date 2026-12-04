@@ -191,3 +191,36 @@ def test_squad_copy_id_and_hero_components_match_the_displayed_loadout():
         assert "CopyArmy" not in unknown
 
     asyncio.run(run())
+
+
+def test_same_name_seasonal_and_permanent_unit_resolve_by_exact_id():
+    for key, hp in ((4000167, 4000), (4000177, 15300)):
+        card = retrieve(f"{key} уровень 1")["matches"]
+        assert len(card) == 1 and card[0]["id"] == key
+        assert card[0]["levelData"]["hitpoints"] == hp
+
+
+def test_catalog_wins_over_contradictory_generated_content():
+    from app.inference import InferenceClient
+    from app.knowledge import reference
+    from app.settings import Settings
+
+    client = InferenceClient(Settings(ai_enabled=True, ai_model="future-adapter"))
+
+    async def hallucinate(*_):
+        return {
+            "content": "На TH1 можно использовать 80 метателей с гоблинской магией."
+        }
+
+    client._request = hallucinate
+    client.settings.ai_base_url = "http://fixture.invalid"
+    evidence = reference("метатель")
+    answer = asyncio.run(
+        client.complete(
+            "Кого открывает казарма?",
+            [("А раньше?", "TH1")],
+            evidence,
+            backend=AsyncMock(),
+        )
+    )
+    assert "TH16" in answer and "TH1 " not in answer and "магией" not in answer

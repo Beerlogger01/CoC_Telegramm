@@ -15,7 +15,9 @@ on:
       - "bot/**"
       - "coc_telegram/**"
       - "deploy/Dockerfile.addon"
-      - "scripts/check_widget_layout.py"
+      - "speech_server/**"
+      - "training/**"
+      - "scripts/**"
       - ".github/workflows/coc-addon.yml"
   workflow_dispatch:
 
@@ -36,7 +38,11 @@ jobs:
           python-version: "3.11"
       - run: pip install -r backend/requirements.txt -r bot/requirements.txt pytest ruff PyYAML
       - run: python -m compileall -q backend bot coc_telegram
-      - run: ruff check backend bot coc_telegram --select F
+      - run: ruff check backend bot coc_telegram scripts speech_server --select F
+      - run: python scripts/prepare_training.py "$RUNNER_TEMP/troubley-splits"
+      - name: Install offline speech codecs for integration tests
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg espeak-ng
+      - run: PYTHONPATH=. python -m pytest -q speech_server/tests
       - run: PYTHONPATH=backend python -m pytest backend/tests -q
       - run: PYTHONPATH=bot python -m pytest bot/tests -q
       - run: PYTHONPATH=. python -m pytest coc_telegram/tests -q

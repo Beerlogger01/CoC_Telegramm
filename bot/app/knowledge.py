@@ -59,7 +59,7 @@ def matches(query, kind=None):
 
 
 @lru_cache(maxsize=40)
-def record(kind, name):
+def record(kind, name, object_id=None):
     with closing(
         sqlite3.connect(DATABASE.resolve().as_uri() + "?mode=ro&immutable=1", uri=True)
     ) as db:
@@ -69,16 +69,31 @@ def record(kind, name):
         )
         for (blob,) in rows:
             obj = json.loads(zlib.decompress(blob))
-            if obj.get("village", "home") == "home":
+            if obj.get("village", "home") == "home" and (
+                object_id is None or obj["_id"] == object_id
+            ):
                 return obj
     return {}
+
+
+@lru_cache(maxsize=256)
+def localized_info(tid):
+    if not tid:
+        return ""
+    with closing(
+        sqlite3.connect(DATABASE.resolve().as_uri() + "?mode=ro&immutable=1", uri=True)
+    ) as db:
+        row = db.execute(
+            "SELECT payload FROM translation WHERE tid=?", (tid,)
+        ).fetchone()
+    return json.loads(zlib.decompress(row[0])).get("RU", "") if row else ""
 
 
 def retrieve(query):
     level = re.search(r"(?:уров(?:ень|ня|не)|ур\.?)\s*(\d{1,3})\b", query, re.I)
     results = []
     for item in matches(query)[:3]:
-        obj = record(item["kind"], item["name"])
+        obj = record(item["kind"], item["name"], item["id"])
         fact = {
             k: item[k]
             for k in ("id", "name", "ru", "kind", "th", "hero", "space", "levels")
@@ -86,7 +101,10 @@ def retrieve(query):
         }
         if obj.get("squad"):
             fact["squad"] = obj["squad"]
-        fact["description"] = str(obj.get("info", ""))[:300]
+        fact["description"] = (
+            localized_info((obj.get("TID") or {}).get("info"))
+            or str(obj.get("info", ""))
+        )[:300]
         if level:
             row = next(
                 (r for r in obj.get("levels", []) if r.get("level") == int(level[1])),
@@ -137,9 +155,11 @@ def reference(query):
     evidence = retrieve(query)
     if not evidence["matches"]:
         return {}
+    facts = format_facts(evidence)
     return {
-        "gameReference": format_facts(evidence),
+        "gameReference": facts,
         "catalogRevision": evidence["revision"],
+        "groundedChoices": {"facts": facts},
     }
 
 

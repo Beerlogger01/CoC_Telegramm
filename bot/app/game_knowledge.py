@@ -164,7 +164,8 @@ def advice_context(text, previous):
                              r"|(?:объясни|расскажи)\s+тактику(?:\s+атаки)?)", text)):
         # No model-selected URLs or numbers: use the exact previous recipe.
         reference = army_text(previous["army"].get("build") or RECIPES[selected]).rsplit("\n", 1)[0]
-        return {"gameReference": reference,
+        tactic = previous["army"].get("build", RECIPES[selected])[-1]
+        return {"gameReference": reference,"groundedChoices":{"tactics":tactic,"lineup":reference},
                 "format": "Объясни тактику именно этого состава. Не изменяй количество или виды войск и заклинаний."}
     family_question = any(text.startswith("почему " + stem) for stem in FAMILIES)
     if not (family_question or text.startswith(("как атаковать", "как играть", "как использовать",

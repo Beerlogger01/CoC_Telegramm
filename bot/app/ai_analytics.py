@@ -314,6 +314,13 @@ async def gather_ai_context(
             reference_context["gameReference"] += "\n" + "; ".join(
                 f"{item['ru']}: {item['description']}" for item in evidence["matches"] if item.get("description"))
 
+        if "groundedChoices" not in reference_context:
+            from app.game_knowledge import TACTICS
+            options = {"facts":reference_context["gameReference"]}
+            for item in evidence["matches"]:
+                if tactic := TACTICS.get(item["name"]):
+                    options[f"tactic{len(options)}"] = tactic
+            reference_context["groundedChoices"] = options
         return AnalyticsResult(model_context=reference_context,
                                state=previous if previous.get("army") else {})
     loadout = await army(text, previous, backend, bindings_store if private else None, group_id, user_id)
