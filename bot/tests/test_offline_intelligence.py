@@ -1,0 +1,193 @@
+import asyncio
+import json
+from unittest.mock import AsyncMock
+
+import pytest
+
+from app.assistant_tools import dispatch
+from app.economy import equipment_budget, ore_answer, upgrade_answer
+from app.game_knowledge import CATALOG, army, card
+from app.knowledge import matches, record, retrieve
+
+
+def call(name, **args):
+    return {
+        "type": "function",
+        "function": {"name": name, "arguments": json.dumps(args)},
+    }
+
+
+def test_read_batch_computes_independent_results_with_current_round():
+    backend = AsyncMock(return_value={"currentPlace": 3})
+    blocks = asyncio.run(
+        dispatch(
+            [
+                call("current_cwl", view="overview"),
+                call("equipment_cost", item="Frozen Arrow", start=1, target=3),
+                call("game_catalog", query="сколько мест у 4000199"),
+            ],
+            backend,
+        )
+    )
+    assert "3" in blocks[0]["answer"] and "не подтверждён" in blocks[0]["answer"]
+    assert "360 блестящей, 20 светящейся" in blocks[1]["answer"]
+    assert [(x["ru"], x["space"]) for x in blocks[2]["matches"]] == [
+        ("Отряд шаров", 16)
+    ]
+    backend.assert_awaited_once_with("/cwl?current_only=true")
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        call("equipment_cost", item="Frozen Arrow", start=True, target=9),
+        call("current_cwl", view="overview", user_id=1),
+        call("game_catalog", query="x" * 161),
+        call("read_file", path="/tmp/data"),
+    ],
+)
+def test_bad_calls_rejected_before_backend_io(bad):
+    backend = AsyncMock()
+    with pytest.raises(ValueError):
+        asyncio.run(dispatch([call("current_cwl", view="unused"), bad], backend))
+    backend.assert_not_awaited()
+
+
+def test_source_and_target_cost_semantics_and_unknown_income():
+    assert "12000 эликсира" in upgrade_answer("Военный лагерь 1–3")
+    assert "35 мин" in upgrade_answer("Военный лагерь 1–3")
+    ores = equipment_budget("Frozen Arrow", 1, 3)
+    assert ores["days"] is None and ores["total"] == {
+        "shiny_ore": 360,
+        "glowy_ore": 20,
+        "starry_ore": 0,
+    }
+    assert "4 дн." in ore_answer("Ледяная стрела 1–3 запас 0/0/0 доход 100/5/0")
+    assert " дн." not in ore_answer("Frozen Arrow 1–3 запас 0/0/0 доход 100/0/0")
+    assert "0 дн." in ore_answer("Frozen Arrow 3–3 запас 0/0/0")
+    assert "Допустимые" in ore_answer("Eternal Tome 18–19")
+    for item in (i for i in CATALOG["items"] if i["kind"] == "equipment"):
+        levels = record("equipment", item["name"])["levels"]
+        for start, end in zip(levels, levels[1:]):
+            assert (
+                equipment_budget(item["name"], start["level"], end["level"])["total"]
+                == start["upgrade_cost"]
+            )
+
+
+def test_squads_and_sparse_values_are_not_reconstructed_from_members():
+    results = retrieve("4000206 уровень 2")["matches"]
+    assert len(results) == 1 and "space" not in results[0]
+    assert results[0]["squad"]["members"] == [{"troop_id": 4000023, "count": 3}]
+    assert "4 × Воздушный шар" in card("Отряд шаров")
+    assert not matches("4000999999")
+    assert retrieve("Хранителя уровень 100")["matches"][0]["levelData"] is None
+
+
+def test_exact_replacement_and_minimum_camp_path():
+    async def dialogue():
+        first, state = await army("армия TH19 гончие шары", {}, None, None, 0, 0)
+        assert "(352 мест)" in first
+        answer, updated = await army(
+            "замени 5 шаров на 5 миньонов", state, None, None, 0, 0
+        )
+        assert "(337 мест)" in answer
+        before, after = state["army"]["build"][3], updated["army"]["build"][3]
+        assert (
+            after["Balloon"] == before["Balloon"] - 5
+            and after["Minion"] == before["Minion"] + 5
+        )
+        assert after["Lava Hound"] == before["Lava Hound"]
+        response, preserved = await army(
+            "замени 5 шаров на 99 миньонов", state, None, None, 0, 0
+        )
+        assert "не помещается" in response and preserved == state
+        early, _ = await army("армия TH1", {}, None, None, 0, 0)
+        assert early.endswith("army=u20x0")
+
+    asyncio.run(dialogue())
+
+
+def test_real_loopback_tool_exchange_and_no_network_until_use():
+    """Exercises actual httpx serialization and TCP, without a model or API credentials."""
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from pydantic import SecretStr
+    from app.inference import InferenceClient, InferenceUnavailable
+    from app.settings import Settings
+
+    requests = []
+
+    class Server(BaseHTTPRequestHandler):
+        def log_message(self, *_):
+            pass
+
+        def do_POST(self):
+            payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            requests.append((self.path, self.headers.get("Authorization"), payload))
+            message = {
+                "tool_calls": [
+                    call("equipment_cost", item="Frozen Arrow", start=1, target=3)
+                ]
+            }
+            body = json.dumps({"choices": [{"message": message}]}).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Server) as server:
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            settings = Settings(
+                ai_enabled=False,
+                ai_base_url=f"http://127.0.0.1:{server.server_port}",
+                ai_model="fixture",
+                ai_api_key=SecretStr("fixture-secret"),
+            )
+            client = InferenceClient(settings)
+            with pytest.raises(InferenceUnavailable):
+                asyncio.run(client.complete("Запрос", [], {}, backend=AsyncMock()))
+            assert not requests
+            settings.ai_enabled = True
+            assert not requests
+            assert "360 блестящей" in asyncio.run(
+                client.complete("Сколько?", [], {}, backend=AsyncMock())
+            )
+            assert len(requests) == 1
+            path, key, payload = requests[0]
+            assert path == "/v1/chat/completions" and key == "Bearer fixture-secret"
+            assert payload["model"] == "fixture" and "fixture-secret" not in json.dumps(
+                payload
+            )
+        finally:
+            server.shutdown()
+            worker.join()
+
+
+def test_independent_facility_schedule_and_known_th_caps():
+    from app.knowledge import th_card
+
+    plan = upgrade_answer(
+        "TH12 строителей 2; Военный лагерь 1–3; Казарма 1–2; Варвар 1–2"
+    )
+    assert plan.count("старт через 0 д 0 ч 0 мин 0 с") == 3
+    assert "Завершение через" in plan and "эликсира" in plan
+    assert "не подтверждена" in upgrade_answer("TH2 строителей 1; Военный лагерь 1–10")
+    assert "Объедини" in upgrade_answer("TH19 строителей 1; Варвар 1–3; Варвар 3–4")
+    assert "Королева лучниц" in th_card("лимиты TH16 heroes 1")
+    assert "нет" in th_card("лимиты TH30")
+
+
+def test_squad_copy_id_and_hero_components_match_the_displayed_loadout():
+    async def run():
+        answer, state = await army("армия TH16 с Balloon Squad", {}, None, None, 0, 0)
+        assert "1 × Отряд шаров" in answer and "1x199" in answer.split("army=")[1]
+        answer, _ = await army("какое снаряжение?", state, None, None, 0, 0)
+        assert "Книга вечности" in answer and "2p2e4_34" in answer.split("army=h")[1]
+        assert "1x199" in answer.split("army=h")[1]
+        unknown, _ = await army("армия TH19 Baby Dragon Squad", {}, None, None, 0, 0)
+        assert "CopyArmy" not in unknown
+
+    asyncio.run(run())

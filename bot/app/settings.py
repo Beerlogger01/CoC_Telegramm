@@ -57,7 +57,10 @@ class Settings(BaseSettings):
     ai_history_limit: int = Field(default=6, ge=0, le=12)
     ai_context_chars: int = Field(default=10000, ge=2000, le=24000)
     ai_requests_per_minute: int = Field(default=8, ge=1, le=60)
-    ai_max_parallel: int = Field(default=2, ge=1, le=4)
+    ai_max_parallel: int = Field(default=2, ge=1, le=10)
+    ai_temperature: float | None = Field(default=None, ge=0, le=2)
+    ai_max_tokens: int = Field(default=500, ge=32, le=4096)
+    ai_tools_enabled: bool = True
 
     @field_validator("clan_group_id", mode="before")
     @classmethod
@@ -133,7 +136,7 @@ def validate_settings() -> list[str]:
             continue
         if value is None or (isinstance(value, str) and not value.strip()):
             errors.append(
-                f"{env_name} is invalid (raw={describe_value(env_value, sensitive=env_name in SENSITIVE_ENV_VARS)}, parsed={value})"
+                f"{env_name} is invalid (raw={describe_value(env_value, sensitive=env_name in SENSITIVE_ENV_VARS)}, parsed={describe_value(str(value), sensitive=env_name in SENSITIVE_ENV_VARS)})"
             )
     if settings.enforce_clan_membership:
         env_value = os.getenv("COC_CLAN_TAG")

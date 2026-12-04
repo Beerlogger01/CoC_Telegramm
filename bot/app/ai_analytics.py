@@ -108,7 +108,7 @@ def topic(text):
         ),
         (
             "rating",
-            ("рейтинг", "выше", "качеств", "сравни", "почему", "атак", "дисциплин"),
+            ("рейтинг", "выше", "качеств", "сравни", "дисциплин"),
         ),
         (
             "profile",
@@ -201,10 +201,20 @@ async def gather_ai_context(
     text = normalize(question)
     from app.game_knowledge import advice_context, army, card
     from app.reasoning import local_fact, round_task, explain_round
+    if "звёздный бонус" in text or "звездный бонус" in text:
+        from app.economy import ore_answer
+        return AnalyticsResult(reply=ore_answer(text))
+    if "улучш" in text and re.search(r"\d+\s*(?:→|[-–]|до|на)\s*\d+", text):
+        from app.economy import upgrade_answer
+        return AnalyticsResult(reply=upgrade_answer(text))
+    if re.search(r"\bруд[аыеуой]*\b",text) and any(x in text for x in ("сколько","цен","сто","уров","доход","запас")):
+        from app.economy import ore_answer
+        return AnalyticsResult(reply=ore_answer(text))
     if answer := local_fact(text):
         return AnalyticsResult(reply=answer)
     if any(q in text for q in ("что ты умеешь", "что ты вообще умеешь", "твои возможности")):
-        return AnalyticsResult(reply="Могу проверить ход ЛВК и доборы, сравнить игроков и предложить состав. /cwlplan — разведка и ротация, /guide — справочник, /army — состав для атаки. /staff проверяет полномочия руководства.")
+        from app.assistant_tools import DESCRIPTIONS
+        return AnalyticsResult(reply=" ".join(DESCRIPTIONS.values()) + " Могу проверить ход ЛВК и доборы, сравнить игроков и предложить состав. /cwlplan — разведка и ротация, /guide — справочник, /army — состав для атаки. /staff проверяет полномочия руководства.")
     if any(q in text for q in ("кто я", "сколько у меня аккаунтов", "мои аккаунты")):
         accounts = await asyncio.to_thread(bindings_store.get_user_accounts, group_id, user_id)
         tags = [a.coc_player_tag for a in accounts if a.token_verified]
@@ -297,6 +307,13 @@ async def gather_ai_context(
     if text.startswith(("справка ", "что за ", "что такое ", "кто такой метатель")):
         return AnalyticsResult(reply=card(text))
     if reference_context := advice_context(text, previous):
+        from app.knowledge import retrieve
+        evidence = await asyncio.to_thread(retrieve,text)
+        if evidence["matches"]:
+            reference_context["catalogRevision"] = evidence["revision"]
+            reference_context["gameReference"] += "\n" + "; ".join(
+                f"{item['ru']}: {item['description']}" for item in evidence["matches"] if item.get("description"))
+
         return AnalyticsResult(model_context=reference_context,
                                state=previous if previous.get("army") else {})
     loadout = await army(text, previous, backend, bindings_store if private else None, group_id, user_id)

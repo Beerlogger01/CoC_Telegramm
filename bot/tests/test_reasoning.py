@@ -44,8 +44,8 @@ def test_army_edit_and_equipment_followups():
     from app.game_knowledge import army
     async def dialogue():
         state = {}
-        for q, expected in (("собери армию th19 с шарами и гончими","360 мест"),
-                            ("замени пять шаров на миньонов","359 мест"),
+        for q, expected in (("собери армию th19 с шарами и гончими","352 мест"),
+                            ("замени пять шаров на миньонов","351 мест"),
                             ("сколько мест осталось?","1 мест"),
                             ("какое снаряжение взять?","Книга вечности")):
             answer,state = await army(q,state,None,None,0,0)

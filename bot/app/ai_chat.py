@@ -16,7 +16,7 @@ from telegram import Message, InlineKeyboardButton, InlineKeyboardMarkup, LinkPr
 from telegram.error import TelegramError
 
 from app.ai_analytics import gather_ai_context
-from app.lemonade import LemonadeClient, LemonadeUnavailable
+from app.inference import InferenceClient, InferenceUnavailable
 from app.navigation import acknowledge, callback_data, cancel_input_modes, navigator, page_index, screen_key
 
 logger = logging.getLogger(__name__)
@@ -55,7 +55,7 @@ class AIChat:
         self.backend = backend
         self.bindings_store = bindings_store
         self.plan_loader = plan_loader
-        self.lemonade = LemonadeClient(settings)
+        self.inference = InferenceClient(settings)
         self.sessions: OrderedDict[tuple, ChatSession] = OrderedDict()
         self.processed_updates = deque(maxlen=512)
         self.request_times: OrderedDict[int, deque[float]] = OrderedDict()
@@ -353,7 +353,7 @@ class AIChat:
                                   transient=True)
 
         notice = asyncio.create_task(progress())
-        pause = False
+        degraded = False
         model_context = {}
         try:
             async with asyncio.timeout(self.settings.ai_timeout_seconds + 20):
@@ -366,10 +366,10 @@ class AIChat:
                 if needs_round_interpretation(normalized, session.analytics) and not round_task(normalized, session.analytics):
                     phase = "model"
                     try:
-                        choice = await self.lemonade.complete(question, [], {
+                        choice = await self.inference.complete(question, [], {
                             "format":"Продолжение беседы о текущей ЛВК. Выбери только код задачи: ceiling (можем догнать по звёздам), unused (оставшиеся атаки), performance (причины счёта), overview (положение клана), scout (следующий соперник)."
                         })
-                    except LemonadeUnavailable:
+                    except InferenceUnavailable:
                         choice = "overview"
                     round_choice = choice.strip().lower()
                     if round_choice not in {"ceiling","unused","performance","overview","scout"}:
@@ -400,7 +400,7 @@ class AIChat:
                     options = interpretations(result.data)
                     if len(options) > 1:
                         try:
-                            choice = await self.lemonade.complete(
+                            choice = await self.inference.complete(
                                 question, [], {"observations": answer, **options,
                                 "format": "Сопоставь наблюдения с вопросом. Верни до трёх ключей подходящих выводов в порядке важности через пробел."})
                             keys = list(dict.fromkeys(choice.split()))
@@ -410,30 +410,34 @@ class AIChat:
                                     answer = summary
                                 else:
                                     answer = summary + "\n\n" + answer
-                        except LemonadeUnavailable as exc:
-                            pause = bool(exc.args and exc.args[0] in {"offline", "timeout", "model", "auth", "server"})
+                        except InferenceUnavailable as exc:
+                            degraded = bool(exc.args and exc.args[0] in {"offline", "timeout", "model", "auth", "server"})
                 elif not answer:
                     phase = "model"
                     model_context = dict(result.model_context)
+                    use_tools = not model_context
+                    if use_tools:
+                        from app.knowledge import reference
+                        model_context.update(await asyncio.to_thread(reference, question))
                     if session.brief:
                         model_context["style"] = "Ответь в одном-двух предложениях."
-                    answer = await self.lemonade.complete(question, session.history, model_context)
+                    answer = await self.inference.complete(question, session.history, model_context, backend=self.backend if use_tools else None)
                     answer = re.sub(r"\*\*(.+?)\*\*", r"\1", answer, flags=re.S)
                     session.history.append((question, answer))
-        except LemonadeUnavailable as exc:
+        except InferenceUnavailable as exc:
             reason = exc.args[0] if exc.args else "invalid"
             messages = {"offline": "Нет соединения с ноутбуком.", "auth": "Сервер отклонил API-ключ.",
                         "model": "Проверь выбранную модель и адрес API.", "context": "Превышен размер контекста.",
                         "server":"Ошибка сервера модели.", "request":"Сервер отклонил запрос.",
                         "timeout":"Истекло время генерации.", "invalid":"Некорректный ответ модели."}
-            pause = reason in {"offline", "timeout", "model", "auth", "server"}
+            degraded = reason in {"offline", "timeout", "model", "auth", "server"}
             answer = "AI недоступен. " + messages.get(reason, messages["invalid"])
             if reference := model_context.get("gameReference"):
                 answer += "\n\nПроверенная справка:\n" + reference
             logger.warning("AI request failed: %s", reason)
         except (httpx.HTTPError, TimeoutError, RuntimeError):
             answer = "Статистика CoC временно недоступна." if phase == "backend" else "Истекло время генерации."
-            pause = phase == "model"
+            degraded = phase == "model"
             logger.warning("AI request failed during %s", phase)
         except Exception as exc:
             logger.warning("AI chat request failed (%s)", type(exc).__name__)
@@ -457,11 +461,8 @@ class AIChat:
             return
         delivered = False
         try:
-            if pause:
-                self.sessions.pop(key, None)
-                answer += " Чат завершён. Для новой попытки открой /ai."
-                if session.pending:
-                    answer += " Вопрос из очереди отменён."
+            if degraded:
+                answer += " Можно продолжать: справочник и статистика доступны, следующий вопрос снова попробует подключиться."
             if picker:
                 session.picker = picker
                 await self._show_picker(update, picker)

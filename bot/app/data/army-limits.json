@@ -1,0 +1,190 @@
+{
+  "revision": "88aefe3fdc5de2a52014dde75550a63ca810c1ab",
+  "townHalls": {
+    "1": {
+      "troopCapacity": 20,
+      "spellCapacity": 0,
+      "siegeCapacity": 0,
+      "ccTroopCapacity": 0,
+      "ccSpellCapacity": 0,
+      "ccSiegeCapacity": 0,
+      "heroSlots": 0
+    },
+    "2": {
+      "troopCapacity": 30,
+      "spellCapacity": 0,
+      "siegeCapacity": 0,
+      "ccTroopCapacity": 10,
+      "ccSpellCapacity": 0,
+      "ccSiegeCapacity": 0,
+      "heroSlots": 0
+    },
+    "3": {
+      "troopCapacity": 70,
+      "spellCapacity": 0,
+      "siegeCapacity": 0,
+      "ccTroopCapacity": 10,
+      "ccSpellCapacity": 0,
+      "ccSiegeCapacity": 0,
+      "heroSlots": 0
+    },
+    "4": {
+      "troopCapacity": 80,
+      "spellCapacity": 0,
+      "siegeCapacity": 0,
+      "ccTroopCapacity": 15,
+      "ccSpellCapacity": 0,
+      "ccSiegeCapacity": 0,
+      "heroSlots": 1
+    },
+    "5": {
+      "troopCapacity": 135,
+      "spellCapacity": 2,
+      "siegeCapacity": 0,
+      "ccTroopCapacity": 15,
+      "ccSpellCapacity": 0,
+      "ccSiegeCapacity": 0,
+      "heroSlots": 1
+    },
+    "6": {
+      "troopCapacity": 150,
+      "spellCapacity": 4,
+      "siegeCapacity": 0,
+      "ccTroopCapacity": 20,
+      "ccSpellCapacity": 0,
+      "ccSiegeCapacity": 0,
+      "heroSlots": 1
+    },
+    "7": {
+      "troopCapacity": 200,
+      "spellCapacity": 6,
+      "siegeCapacity": 0,
+      "ccTroopCapacity": 20,
+      "ccSpellCapacity": 0,
+      "ccSiegeCapacity": 0,
+      "heroSlots": 1
+    },
+    "8": {
+      "troopCapacity": 200,
+      "spellCapacity": 7,
+      "siegeCapacity": 0,
+      "ccTroopCapacity": 25,
+      "ccSpellCapacity": 1,
+      "ccSiegeCapacity": 0,
+      "heroSlots": 1
+    },
+    "9": {
+      "troopCapacity": 220,
+      "spellCapacity": 9,
+      "siegeCapacity": 0,
+      "ccTroopCapacity": 30,
+      "ccSpellCapacity": 1,
+      "ccSiegeCapacity": 0,
+      "heroSlots": 2
+    },
+    "10": {
+      "troopCapacity": 240,
+      "spellCapacity": 11,
+      "siegeCapacity": 0,
+      "ccTroopCapacity": 35,
+      "ccSpellCapacity": 1,
+      "ccSiegeCapacity": 1,
+      "heroSlots": 2
+    },
+    "11": {
+      "troopCapacity": 260,
+      "spellCapacity": 11,
+      "siegeCapacity": 0,
+      "ccTroopCapacity": 35,
+      "ccSpellCapacity": 2,
+      "ccSiegeCapacity": 1,
+      "heroSlots": 3
+    },
+    "12": {
+      "troopCapacity": 280,
+      "spellCapacity": 11,
+      "siegeCapacity": 1,
+      "ccTroopCapacity": 40,
+      "ccSpellCapacity": 2,
+      "ccSiegeCapacity": 1,
+      "heroSlots": 3
+    },
+    "13": {
+      "troopCapacity": 300,
+      "spellCapacity": 11,
+      "siegeCapacity": 1,
+      "ccTroopCapacity": 45,
+      "ccSpellCapacity": 2,
+      "ccSiegeCapacity": 1,
+      "heroSlots": 4
+    },
+    "14": {
+      "troopCapacity": 300,
+      "spellCapacity": 11,
+      "siegeCapacity": 1,
+      "ccTroopCapacity": 45,
+      "ccSpellCapacity": 3,
+      "ccSiegeCapacity": 1,
+      "heroSlots": 4
+    },
+    "15": {
+      "troopCapacity": 320,
+      "spellCapacity": 11,
+      "siegeCapacity": 1,
+      "ccTroopCapacity": 50,
+      "ccSpellCapacity": 3,
+      "ccSiegeCapacity": 1,
+      "heroSlots": 4
+    },
+    "16": {
+      "troopCapacity": 320,
+      "spellCapacity": 11,
+      "siegeCapacity": 1,
+      "ccTroopCapacity": 50,
+      "ccSpellCapacity": 3,
+      "ccSiegeCapacity": 2,
+      "heroSlots": 4
+    },
+    "17": {
+      "troopCapacity": 340,
+      "spellCapacity": 11,
+      "siegeCapacity": 1,
+      "ccTroopCapacity": 55,
+      "ccSpellCapacity": 3,
+      "ccSiegeCapacity": 2,
+      "heroSlots": 4
+    },
+    "18": {
+      "troopCapacity": 352,
+      "spellCapacity": 11,
+      "siegeCapacity": 1,
+      "ccTroopCapacity": 55,
+      "ccSpellCapacity": 4,
+      "ccSiegeCapacity": 2,
+      "heroSlots": 4
+    },
+    "19": {
+      "troopCapacity": 352,
+      "spellCapacity": 11,
+      "siegeCapacity": 1,
+      "ccTroopCapacity": 60,
+      "ccSpellCapacity": 4,
+      "ccSiegeCapacity": 2,
+      "heroSlots": 4
+    }
+  },
+  "squadHousing": {
+    "195": 15,
+    "196": 25,
+    "197": 8,
+    "198": 12,
+    "199": 16,
+    "200": 55,
+    "201": 48,
+    "202": 48,
+    "203": 70,
+    "204": 46,
+    "205": 85,
+    "206": 26
+  }
+}
