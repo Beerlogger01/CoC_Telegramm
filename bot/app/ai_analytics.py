@@ -324,8 +324,11 @@ async def gather_ai_context(
     explanation = definition(text)
     if explanation:
         return AnalyticsResult(reply=explanation)
-    if any(w in text for w in ("шутку", "пошути", "анекдот")):
-        return AnalyticsResult()
+    if topic(text) not in {"plan", "bonus", "promotion", "kick", "demotion"}:
+        if any(w in text for w in ("шутку", "пошути", "анекдот")):
+            return AnalyticsResult(model_context={"format": "Короткая игровая шутка. Не приписывай реальные события участникам."})
+        if text.startswith(("как проверить гипотезу", "предложи метод сравнения", "как спланировать эксперимент")):
+            return AnalyticsResult(model_context={"format": "Предложи собственный способ проверки, гипотезы и альтернативные объяснения. Обсуждай будущий эксперимент, без утверждений о фактических результатах."})
     if text.startswith(("справка ", "что за ", "что такое ", "кто такой метатель")):
         return AnalyticsResult(reply=card(text))
     if reference_context := advice_context(text, previous):

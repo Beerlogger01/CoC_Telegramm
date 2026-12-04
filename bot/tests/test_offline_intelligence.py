@@ -331,3 +331,30 @@ def test_development_plan_respects_verified_account_and_group_visibility():
         backend.assert_awaited_once_with("/player/%23B")
 
     asyncio.run(run())
+
+
+def test_grounded_choice_cannot_trigger_unrelated_tool_or_rewrite_facts():
+    from app.inference import InferenceClient
+    from app.settings import Settings
+
+    client = InferenceClient(Settings(ai_enabled=True, ai_model="local", ai_base_url="http://fixture.invalid"))
+    backend = AsyncMock()
+    replies = iter([{"tool_calls": [call("current_regular_war")]}, {"content": "risk tactic"}])
+    calls = []
+
+    async def request(client, endpoint, headers, payload):
+        calls.append(payload)
+        assert "tools" not in payload
+        return next(replies)
+
+    client._request = request
+    async def run():
+        assert await client.complete("Карточка", [], {"groundedChoices": {"fact": "TH16"}}, backend=backend) == "TH16"
+        assert not calls
+        data = {"groundedChoices": {"tactic": "Проверь воронку.", "risk": "Учти время."}}
+        assert await client.complete("Тактика", [], data, backend=backend) == "Проверь воронку."
+        assert await client.complete("Что учесть?", [], data, backend=backend) == "Учти время.\nПроверь воронку."
+        backend.assert_not_awaited()
+        assert len(calls) == 2
+
+    asyncio.run(run())

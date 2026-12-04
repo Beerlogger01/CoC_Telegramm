@@ -711,3 +711,56 @@ def test_ten_simultaneous_group_sessions_retain_their_own_question(monkeypatch, 
             barrier.set()
             await h.shutdown()
     asyncio.run(run())
+
+
+def test_known_unit_keeps_open_ended_reasoning_and_humour(monkeypatch, tmp_path):
+    async def scenario():
+        replies = iter(["Поменяй точку входа при той же армии и сравни повторы.", "Метатель промахнулся. Стена тоже удивилась."])
+        async def handler(request):
+            payload = json.loads(request.content)
+            assert "tools" not in payload
+            return completion(next(replies))
+        h = configured_harness(monkeypatch, tmp_path, handler)
+        await h.initialize()
+        try:
+            await start(h)
+            await h.text("Как проверить гипотезу о выборе точки входа для метателей?")
+            await drain(h)
+            assert "сравни повторы" in h.sends()[-1]["text"]
+            await h.text("Пошути про метателя")
+            await drain(h)
+            assert "Стена тоже удивилась" in h.sends()[-1]["text"]
+        finally:
+            await h.shutdown()
+    asyncio.run(scenario())
+
+
+def test_slow_button_cleanup_does_not_consume_generation_slot(monkeypatch, tmp_path):
+    async def scenario():
+        async def handler(request):
+            return completion("На связи")
+        h = configured_harness(monkeypatch, tmp_path, handler)
+        monkeypatch.setattr(settings, "ai_max_parallel", 1)
+        await h.initialize()
+        gate = asyncio.Event()
+        try:
+            await start(h)
+            ai = h.app.bot_data["ai"]
+            control = ai.sessions[(OWNER, OWNER)].control
+            original = ai._remove_button
+            async def delay(message):
+                if message is control:
+                    await gate.wait()
+                else:
+                    await original(message)
+            monkeypatch.setattr(ai, "_remove_button", delay)
+            await h.text("/ai off")
+            h.user = h.chat = OWNER + 1
+            await start(h)
+            await h.text("Привет")
+            await asyncio.wait_for(drain(h), 3)
+            assert h.sends()[-1]["text"] == "На связи"
+        finally:
+            gate.set()
+            await h.shutdown()
+    asyncio.run(scenario())

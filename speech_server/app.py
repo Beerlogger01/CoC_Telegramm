@@ -81,6 +81,11 @@ class SpeechWorker:
                 device == "cuda:0" and not torch.cuda.is_available()
             ):
                 raise RuntimeError("Requested speech device unavailable")
+            if device == "cpu":
+                threads = int(os.getenv("ASR_CPU_THREADS", "4"))
+                if not 1 <= threads <= 64:
+                    raise RuntimeError("Invalid ASR_CPU_THREADS")
+                torch.set_num_threads(min(threads, os.cpu_count() or 1))
             self.model = Qwen3ASRModel.from_pretrained(
                 str(Path(location).resolve()),
                 dtype=torch.float32 if device == "cpu" else torch.float16,
@@ -96,7 +101,7 @@ class SpeechWorker:
         )[0].text
 
     def synthesize(self, text):
-        wav = codec(["espeak-ng", "-v", "ru", "--stdin", "--stdout"], text.encode())
+        wav = codec(["espeak-ng", "-b", "1", "-v", "ru", "--stdin", "--stdout"], text.encode())
         opus = codec(
             [
                 "ffmpeg",
@@ -181,9 +186,17 @@ async def handle(request, *, speech):
                 raise HTTPException(422) from None
             vocabulary = ", ".join(re.findall(r"[\w#.-]{1,40}", vocabulary[:500]))
             operation, values = state.worker.transcribe, (bytes(data), vocabulary)
-        state.job = asyncio.create_task(asyncio.to_thread(operation, *values))
+        def forget(completed):
+            if state.job is completed:
+                state.job = None
+            if not completed.cancelled():
+                completed.exception()  # Observe failures even after client cancellation.
+
+        job = asyncio.create_task(asyncio.to_thread(operation, *values))
+        state.job = job
+        job.add_done_callback(forget)
         # A disconnected client cannot start a second inference over the running one.
-        result = await asyncio.shield(state.job)
+        result = await asyncio.shield(job)
         return Response(result, media_type="audio/ogg") if speech else {"text": result}
     except TimeoutError:
         raise HTTPException(408) from None

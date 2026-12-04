@@ -231,9 +231,9 @@ class InferenceClient:
         projections = data.get("groundedChoices") or {}
         if projections:
             history = []
-            if len(projections) == 1 and backend is None:
+            if len(projections) == 1:
                 return redact(next(iter(projections.values())), secrets)[:MAX_REPLY_CHARS]
-            data = {**data, "format":"Выбери один ключ groundedChoices для вопроса. Если нужны данные клана, вызови доступный инструмент. Верни только ключ."}
+            data = {**data, "format":"Выбери до трёх подходящих ключей groundedChoices в порядке важности. Верни только ключи через пробел."}
         headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
         timeout = self.settings.ai_timeout_seconds
         try:
@@ -248,7 +248,7 @@ class InferenceClient:
                 if self.settings.ai_temperature is not None:
                     common["temperature"] = self.settings.ai_temperature
                 message = None
-                if backend and self.settings.ai_tools_enabled and self.text_only_endpoint != identity:
+                if backend and not projections and self.settings.ai_tools_enabled and self.text_only_endpoint != identity:
                     from app.assistant_tools import definitions, dispatch
                     messages = self.messages(question,history,data,secrets=secrets)
                     try:
@@ -284,16 +284,18 @@ class InferenceClient:
                         if exc.response.status_code not in {400, 422, 501}:
                             raise
                         self.text_only_endpoint = identity
-                if projections and message is None and len(projections) == 1:
-                    return redact(next(iter(projections.values())), secrets)[:MAX_REPLY_CHARS]
                 if message is None or (sections and message.get("tool_calls")):
                     messages = self.messages(question, history, data, secrets=secrets)
                     message = await self._request(client, endpoint, headers, {**common, "messages": messages})
                 content = message.get("content")
-                if message.get("tool_calls") or not isinstance(content, str) or not content.strip():
-                    raise InferenceUnavailable
                 if projections:
-                    content = projections.get(content.strip(), next(iter(projections.values())))
+                    keys = content.split() if isinstance(content, str) and not message.get("tool_calls") else []
+                    if not 1 <= len(keys) <= 3 or any(k not in projections for k in keys):
+                        keys = [next(iter(projections))]
+                    parts = list(dict.fromkeys(projections[k] for k in keys))
+                    content = "\n".join(p for p in parts if not any(p != q and p in q for q in parts))
+                elif message.get("tool_calls") or not isinstance(content, str) or not content.strip():
+                    raise InferenceUnavailable
                 answer = redact(content.strip(), secrets)
                 if len(answer) <= MAX_REPLY_CHARS:
                     return answer

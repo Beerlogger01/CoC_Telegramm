@@ -63,6 +63,7 @@ def test_speech_worker_does_not_queue_another_recording(monkeypatch):
             release.set()
             thread.join(5)
         assert response[0].json() == {"text": "Тест"}
+        assert service.app.state.job is None
 
 
 def test_real_ogg_decoder_and_no_audio_files(tmp_path, monkeypatch):
@@ -114,3 +115,17 @@ def test_real_russian_synthesis_roundtrip(tmp_path, monkeypatch):
         )
         assert len(service.decode_ogg(response.content)) > 16000
         assert not list(tmp_path.iterdir())
+
+
+def test_worker_releases_failed_recording_and_accepts_next_request(monkeypatch):
+    def fail(*args):
+        raise RuntimeError("private diagnostic")
+
+    monkeypatch.setenv("SPEECH_API_KEY", "fixture")
+    monkeypatch.setattr(service.SpeechWorker, "transcribe", fail)
+    with TestClient(service.app) as client:
+        failed = client.post("/transcribe", headers=AUTH, content=b"OggS")
+        assert failed.status_code == 503 and "private diagnostic" not in failed.text
+        assert service.app.state.job is None
+        monkeypatch.setattr(service.SpeechWorker, "transcribe", lambda *args: "Да")
+        assert client.post("/transcribe", headers=AUTH, content=b"OggS").json() == {"text": "Да"}

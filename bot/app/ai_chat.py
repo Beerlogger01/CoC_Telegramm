@@ -62,6 +62,7 @@ class AIChat:
         self.processed_updates = deque(maxlen=512)
         self.request_times: OrderedDict[int, deque[float]] = OrderedDict()
         self.tasks: set[asyncio.Task] = set()
+        self.cleanup_tasks: set[asyncio.Task] = set()
         self.answers: deque[tuple[int, int]] = deque(maxlen=256)
 
     def allows(self, update):
@@ -99,8 +100,8 @@ class AIChat:
         if session := self.sessions.pop(key, None):
             if session.control:
                 cleanup = asyncio.create_task(self._remove_button(session.control))
-                self.tasks.add(cleanup)
-                cleanup.add_done_callback(self.tasks.discard)
+                self.cleanup_tasks.add(cleanup)
+                cleanup.add_done_callback(self.cleanup_tasks.discard)
             if session.task is not None and session.task is not asyncio.current_task():
                 session.task.cancel()
             return True
@@ -109,7 +110,7 @@ class AIChat:
     async def close(self):
         for key in tuple(self.sessions):
             self._stop(key)
-        await asyncio.gather(*self.tasks, return_exceptions=True)
+        await asyncio.gather(*self.tasks, *self.cleanup_tasks, return_exceptions=True)
 
     def is_ai_reply(self, message):
         parent = message.reply_to_message
@@ -322,7 +323,7 @@ class AIChat:
         if busy and session.pending is not None:
             await self._reply(update, "Один вопрос уже в очереди. Подожди ответа или заверши чат.")
             return
-        if not busy and len(self.tasks) >= self.settings.ai_max_parallel:
+        if not busy and sum(not task.done() for task in self.tasks) >= self.settings.ai_max_parallel:
             await self._reply(update, "🤖 AI занят. Повтори вопрос через несколько секунд.")
             if session.picker and update.callback_query:
                 await self._show_picker(update, session.picker)
