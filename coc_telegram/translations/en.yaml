@@ -32,11 +32,11 @@ configuration:
   ai_group_enabled:
     name: Allow AI in the configured clan group
   ai_base_url:
-    name: Lemonade API base URL
+    name: inference API base URL
   ai_model:
-    name: Lemonade model ID
+    name: inference model ID
   ai_api_key:
-    name: Lemonade API key
+    name: inference API key
   ai_system_prompt:
     name: Additional AI style instructions
   ai_profanity_level:
@@ -47,6 +47,10 @@ configuration:
     name: AI history limit (turns)
   ai_context_chars:
     name: AI prompt size limit (characters)
+  ai_tools_enabled:
+    name: Enable model tools
+  ai_max_tokens:
+    name: Maximum response tokens
   ai_max_parallel:
     name: Maximum simultaneous AI requests
   ai_requests_per_minute:

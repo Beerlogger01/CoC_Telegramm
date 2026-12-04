@@ -1,5 +1,5 @@
 name: Clash of Clans Telegram Bot
-version: "0.6.3"
+version: "0.6.4"
 slug: coc_telegram
 description: Independent Clash of Clans Telegram bot with war analytics
 url: https://github.com/Beerlogger01/CoC_Telegramm
@@ -49,6 +49,8 @@ options:
   ai_context_chars: 10000
   ai_requests_per_minute: 8
   ai_max_parallel: 2
+  ai_max_tokens: 500
+  ai_tools_enabled: true
 schema:
   telegram_bot_token: password
   coc_token: password
@@ -86,4 +88,6 @@ schema:
   ai_history_limit: int(0,12)
   ai_context_chars: int(2000,24000)
   ai_requests_per_minute: int(1,60)
-  ai_max_parallel: int(1,4)
+  ai_max_parallel: int(1,10)
+  ai_max_tokens: int(32,4096)
+  ai_tools_enabled: bool

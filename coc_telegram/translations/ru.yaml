@@ -32,11 +32,11 @@ configuration:
   ai_group_enabled:
     name: Разрешить AI в указанной группе клана
   ai_base_url:
-    name: Базовый URL API Lemonade
+    name: Адрес сервера модели
   ai_model:
-    name: ID модели в Lemonade
+    name: Идентификатор модели на сервере
   ai_api_key:
-    name: Ключ API Lemonade
+    name: Ключ доступа к серверу модели
   ai_system_prompt:
     name: Дополнительные инструкции по стилю AI
   ai_profanity_level:
@@ -47,6 +47,10 @@ configuration:
     name: Длина истории AI (пар сообщений)
   ai_context_chars:
     name: Максимальный размер контекста AI (символов)
+  ai_tools_enabled:
+    name: Разрешить инструменты модели
+  ai_max_tokens:
+    name: Максимум токенов ответа
   ai_max_parallel:
     name: Максимум одновременных запросов к AI
   ai_requests_per_minute:

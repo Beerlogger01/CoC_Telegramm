@@ -53,6 +53,8 @@ def build_env(options_path: Path) -> dict[str, str]:
         "ai_group_enabled": "AI_GROUP_ENABLED",
         "ai_base_url": "AI_BASE_URL",
         "ai_model": "AI_MODEL",
+        "ai_max_tokens": "AI_MAX_TOKENS",
+        "ai_tools_enabled": "AI_TOOLS_ENABLED",
         "ai_api_key": "AI_API_KEY",
         "ai_system_prompt": "AI_SYSTEM_PROMPT",
         "ai_profanity_level": "AI_PROFANITY_LEVEL",

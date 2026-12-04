@@ -44,7 +44,7 @@ def test_ai_options_map_to_environment_and_absent_options_fall_back_to_off(tmp_p
     path.write_text(json.dumps(options), encoding="utf-8")
     assert "AI_ENABLED" not in build_env(path)
 
-    options.update(ai_enabled=True, ai_group_enabled=False, ai_base_url="http://lemonade.lan:8000/v1",
+    options.update(ai_enabled=True, ai_group_enabled=False, ai_base_url="http://inference.lan:8000/v1",
                    ai_model="Qwen-local", ai_api_key="local-fixture-key", ai_history_limit=0)
     path.write_text(json.dumps(options), encoding="utf-8")
     result = build_env(path)
