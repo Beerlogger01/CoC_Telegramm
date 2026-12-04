@@ -184,6 +184,25 @@ async def gather_ai_context(
     plan_loader=None,
     round_choice=None,
 ):
+    if not previous.get("pending"):
+        # Split only independent questions with explicit clause boundaries. Reuse normal
+        # routing and permissions per clause. Conversational follow-ups keep one context.
+        clauses = [s.strip(" ?!.") for s in re.split(r"\?\s+|\s*[;\n]\s*|,?\s+(?:а|и)\s+ещ[её]\s+", question, flags=re.I) if s.strip(" ?!.")]
+        if 2 <= len(clauses) <= 3 and all(topic(c.casefold()) in {"current_war","growth","wars","season"}
+                                            or "руды" in c.casefold() or "рудой" in c.casefold() for c in clauses):
+            from app.ai_facts import render
+            lines = []
+            state = {}
+            sensitive = False
+            for clause in clauses:
+                part = await gather_ai_context(clause, user_id=user_id,group_id=group_id,private=private, backend=backend,
+                    bindings_store=bindings_store,previous=previous,plan_loader=plan_loader)
+                if part.choices:
+                    return part
+                lines.append(part.reply or (render(part.data) if part.data else "Для этой части вопроса нет подтверждённых данных."))
+                sensitive |= part.sensitive
+                state = part.state or state
+            return AnalyticsResult(reply="\n\n".join(lines)[:1900],state={} if sensitive else state,sensitive=sensitive)
     selected = question.strip().upper()
     if previous.get("pending"):
         options = previous.get("options", [])

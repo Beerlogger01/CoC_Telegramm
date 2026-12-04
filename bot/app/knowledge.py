@@ -16,11 +16,72 @@ def tokens(text):
     return re.findall(r"[\w]+", text.casefold().replace("ё", "е"))
 
 
+# Common inflections in RU catalog names: ледяная/ледяной, стрела/стрелы.
+@lru_cache(maxsize=1536)
+def stem(word):
+    if re.fullmatch(r"[а-я]+", word) and len(word) >= 5:
+        return re.sub(
+            r"(?:ыми|ими|ого|его|ому|ему|ами|ями|ая|яя|ой|ый|ий|ую|юю|ые|ие|ов|ей|ом|ем|ы|и|а|у|е|я)$",
+            "",
+            word,
+        )
+    return word
+
+
+TRANSLIT = str.maketrans(
+    dict(
+        zip(
+            "абвгдеёжзийклмнопрстуфхцчшщъыьэюя",
+            (
+                "a",
+                "b",
+                "v",
+                "g",
+                "d",
+                "e",
+                "yo",
+                "zh",
+                "z",
+                "i",
+                "y",
+                "k",
+                "l",
+                "m",
+                "n",
+                "o",
+                "p",
+                "r",
+                "s",
+                "t",
+                "u",
+                "f",
+                "kh",
+                "ts",
+                "ch",
+                "sh",
+                "shch",
+                "",
+                "y",
+                "",
+                "e",
+                "yu",
+                "ya",
+            ),
+        )
+    )
+)
+
+
 @lru_cache(maxsize=1)
 def index():
     rows = []
     for item in CATALOG["items"]:
-        aliases = [item["name"], item["ru"], str(item["id"])]
+        aliases = [
+            item["name"],
+            item["ru"],
+            item["ru"].casefold().translate(TRANSLIT),
+            str(item["id"]),
+        ]
         if not all(tokens(alias) for alias in aliases):
             aliases = [alias for alias in aliases if tokens(alias)]
         aliases.extend(stem for stem, name in FAMILIES.items() if name == item["name"])
@@ -48,7 +109,10 @@ def matches(query, kind=None):
                     and not b.isdecimal()
                     and min(len(a), len(b)) >= 4
                     and a[:3] == b[:3]
-                    and SequenceMatcher(None, a, b).ratio() >= 0.76
+                    and (
+                        stem(a) == stem(b)
+                        or SequenceMatcher(None, a, b).ratio() >= 0.76
+                    )
                     for a, b in zip(alias, phrase)
                 ):
                     best = max(best, 1 + length / 100)
@@ -131,7 +195,12 @@ def format_facts(evidence):
         if "space" in item:
             details.append(f"{item['space']} мест")
         if "th" in item:
-            details.append(f"с TH{item['th']}")
+            if item["kind"] == "equipment":
+                details.append(
+                    f"требование кузницы по таблице — TH{item['th']}, требуется открытый герой и сам предмет"
+                )
+            else:
+                details.append(f"с TH{item['th']}")
         if "levelData" in item:
             row = item["levelData"]
             details.append(

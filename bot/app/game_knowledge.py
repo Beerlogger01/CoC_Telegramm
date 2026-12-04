@@ -100,7 +100,11 @@ def card(text):
         if "space" in row:
             lines.append(f"Мест: {row['space']}.")
         if "th" in row:
-            lines.append(f"Открывается с TH{row['th']} при {row['building']} ур. {row['buildingLevel']}.")
+            if row["kind"] == "equipment":
+                hero_th = ITEMS.get(row.get("hero"), {}).get("th", 0)
+                lines.append(f"По таблице: кузница ур. {row['buildingLevel']}, с учётом героя минимум TH{max(hero_th,row['th'])}. Наличие предмета проверь в профиле.")
+            else:
+                lines.append(f"Открывается с TH{row['th']} при {row['building']} ур. {row['buildingLevel']}.")
         if hero := row.get("hero"):
             lines.append("Снаряжение героя: " + ITEMS.get(hero, {}).get("ru", hero) + ".")
         if row.get("building") == "Squad Barracks":
@@ -326,11 +330,23 @@ async def army(text, previous, backend, bindings, group, user):
                and not forbidden.intersection(r[3]) and (not remove_hounds or "Lava Hound" not in r[3])
                and (not squad or all(r[3].get(n,0)>=q for n,q in needed.items()))
                and (availability is None or set(r[3]) | set(r[4]) <= availability)]
+    spaced = any(w in text for w in ("разреж","рассредоточ","далеко друг от друга"))
+    dense = not spaced and any(w in text for w in ("плотн","близко друг к другу"))
+    wants_air = bool(re.search(r"воздушн\w* (?:арми|состав|атак)|(?:арми|состав)\w* (?:воздушн|по воздуху)",text))
+    wants_ground = bool(re.search(r"наземн\w* (?:арми|состав|атак)|(?:арми|состав)\w* (?:наземн|по земле)",text))
+    if spaced:
+        choices = [r for r in choices if "Electro Dragon" not in r[3]]
+    if wants_air != wants_ground:
+        def aerial(recipe):
+            return bool(recipe[3].keys() & {"Electro Dragon","Dragon","Balloon","Lava Hound"})
+        choices = [r for r in choices if aerial(r)==wants_air]
     if not choices:
         return f"Для TH{th} и этих войск у меня нет проверенного состава.", {"army": state}
     # Prefer archetypes developed for the highest eligible TH for an unrestricted request.
     if not family:
         choices.sort(key=lambda r:r[0], reverse=True)
+    if dense:
+        choices.sort(key=lambda r:"Electro Dragon" not in r[3])
     index = (old.get("index", -1) + 1) % len(choices) if follow and alternative else 0
     state["index"] = index
     state["recipe"] = RECIPES.index(choices[index])
@@ -363,6 +379,12 @@ async def army(text, previous, backend, bindings, group, user):
     state["build"] = (th, cap, recipe[2], units, recipe[4], tactic)
     state["family"] = family
     note = "Для этой заявки есть один вариант. " if follow and len(choices) == 1 else ""
+    if spaced:
+        note += "Для описанной разреженной базы исключил армии, которым нужна цепная молния. "
+    if dense and "Electro Dragon" in units:
+        note += "По описанию здания стоят близко: это условие для цепного разряда. "
+    if label and availability is None:
+        note += "Профиль не раскрыл полный список войск и заклинаний. Это сценарий по TH. "
     if th >= 18:
         note += "План использует консервативный лимит 352 по Clash Armies. "
     return (f"{label}TH{th}. {note}Проверь вместимость своих лагерей и фабрик.\n"

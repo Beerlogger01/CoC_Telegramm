@@ -224,3 +224,59 @@ def test_catalog_wins_over_contradictory_generated_content():
         )
     )
     assert "TH16" in answer and "TH1 " not in answer and "магией" not in answer
+
+
+def test_multistep_public_reports_keep_cwl_and_war_separate():
+    from app.ai_analytics import gather_ai_context
+
+    async def get(url):
+        assert url == "/war?regular_only=true"
+        return {
+            "state": "inWar",
+            "teamSize": 15,
+            "clan": {"name": "FixtureA", "tag": "#AA", "stars": 10},
+            "opponent": {"name": "FixtureB", "tag": "#BB", "stars": 12},
+        }
+
+    async def run():
+        result = await gather_ai_context(
+            "Как идёт текущая КВ? А сколько руды для Ледяной стрелы 1–3?",
+            backend=get,
+            bindings_store=None,
+            private=False,
+            user_id=1,
+            group_id=2,
+            previous={},
+        )
+        assert "FixtureB" in result.reply and "360 блестящей" in result.reply
+        blocks = await dispatch([call("current_regular_war")], get)
+        assert "FixtureB" in blocks[0]["answer"]
+
+    asyncio.run(run())
+
+
+def test_transliterated_catalog_names_and_russian_cases_share_stable_id():
+    for text in ("ledyanaya strela", "цена Ледяной стрелы", "Frozen Arrow", "90000015"):
+        assert [x["id"] for x in matches(text, "equipment")] == [90000015]
+
+
+def test_layout_description_changes_recommendation_without_inventing_enemy_buildings():
+    async def run():
+        dense, _ = await army(
+            "воздушная армия TH12, плотная застройка", {}, None, None, 0, 0
+        )
+        spread, _ = await army(
+            "воздушная армия TH12, разреженная застройка", {}, None, None, 0, 0
+        )
+        assert (
+            "Electro Dragon" in {x["name"] for x in matches(dense)}
+            or "Электродракон" in dense
+        )
+        assert (
+            "Электродракон" not in spread
+            and "разреженной" in spread
+            and "CopyArmy" in spread
+        )
+
+    asyncio.run(run())
+    assert "минимум TH11" in card("Книга вечности")

@@ -127,7 +127,7 @@ def test_inference_retries_only_on_new_questions_and_recovers(monkeypatch, tmp_p
             assert requests[0].url.path == "/api/v1/chat/completions"
             assert requests[0].headers["Authorization"] == "Bearer local-fixture-key"
             data = json.loads(requests[2].content)
-            assert data["model"] == "Qwen-local" and all(t["function"]["name"] in {"game_catalog","equipment_cost","upgrade_cost","army_recipe","current_cwl"} for t in data["tools"])
+            assert data["model"] == "Qwen-local" and all(t["function"]["name"] in {"game_catalog","equipment_cost","upgrade_cost","army_recipe","current_cwl","current_regular_war","clan_growth","war_history"} for t in data["tools"])
             assert [m["role"] for m in data["messages"]] == ["system", "user"]
             assert "fixture-war-api-token" not in data["messages"][-1]["content"]
             assert len([p for p in h.sends() if "недоступен" in p["text"]]) == 2

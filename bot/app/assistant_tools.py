@@ -27,6 +27,18 @@ TOOLS = {
         "Подобрать войска и заклинания для известного TH.",
         {"query": QUERY},
     ),
+    "current_regular_war": ("Проверить состояние обычной КВ, соперника и счёт.", {}),
+    "clan_growth": (
+        "Посмотреть наблюдаемый рост за неделю или месяц.",
+        {"period": {"type": "string", "enum": ["week", "month"]}},
+    ),
+    "war_history": (
+        "Посмотреть завершённые войны или только поражения, отдельно по формату.",
+        {
+            "mode": {"type": "string", "enum": ["war", "cwl"]},
+            "results": {"type": "string", "enum": ["all", "losses"]},
+        },
+    ),
     "current_cwl": (
         "Узнать положение клана и наблюдения текущего раунда ЛВК.",
         {
@@ -104,6 +116,35 @@ async def execute(name, args, backend):
     if name == "army_recipe":
         answer, _ = await army("армия " + args["query"], {}, None, None, 0, 0)
         return {"answer": answer}
+    if name in {"current_regular_war", "clan_growth", "war_history"}:
+        from app.ai_analytics import gather_ai_context
+        from app.ai_facts import render
+
+        if name == "clan_growth":
+            question = "кто вырос за " + (
+                "неделю" if args["period"] == "week" else "месяц"
+            )
+        elif name == "war_history":
+            question = (
+                "последние поражения "
+                if args["results"] == "losses"
+                else "история войн "
+            ) + ("лвк" if args["mode"] == "cwl" else "кв")
+        else:
+            question = "как идёт текущая кв"
+        # These fixed public projections never accept free-form model text or actor IDs.
+        result = await gather_ai_context(
+            question,
+            user_id=0,
+            group_id=0,
+            private=False,
+            backend=backend,
+            bindings_store=None,
+            previous={},
+        )
+        if result.sensitive or result.choices or not result.data:
+            return {"answer": "Для этой операции нет подтверждённой публичной сводки."}
+        return {"answer": render(result.data)}
     facts = await backend("/cwl?current_only=true")
     return {"answer": explain_round(facts, args["view"])}
 
