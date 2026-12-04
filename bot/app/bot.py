@@ -1260,7 +1260,7 @@ async def menu_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     cancel_input_modes(context)
     if action == "menu_economy":
         await send_or_edit_message(update, "Расход руды и срок накопления\n/ore Ледяная стрела 1–3 запас 0/0/0 доход 100/5/1\n"
-                                   "Звёздный бонус — /ore бонус TH16\nВремя и ресурсы улучшения — /upgrade Военный лагерь 1–3",
+                                   "Звёздный бонус — /ore бонус TH16\nВремя и ресурсы улучшения — /upgrade Военный лагерь 1–3\nЛичный план в личке — /upgrade мой план",
                                    reply_markup=back_buttons("menu_community"))
         return
     if action == "menu_ai":
@@ -2340,8 +2340,20 @@ async def ore_command(update, context):
 
 
 async def upgrade_command(update, context):
-    from app.economy import upgrade_answer
-    await update.effective_message.reply_text(upgrade_answer(" ".join(context.args)), parse_mode=None)
+    from app.economy import account_development, upgrade_answer
+    query = " ".join(context.args)
+    if query.casefold().startswith(("мой план", "план аккаунта")):
+        scope = (update.effective_chat.id, update.effective_message.message_thread_id)
+        previous = context.user_data.get("army_contexts", {}).get(scope, {})
+        try:
+            async with asyncio.timeout(12):
+                answer = await account_development(query,previous,context.application.bot_data["storage"],settings.clan_group_id or 0,
+                                                   update.effective_user.id,fetch_for_operations,update.effective_chat.type=="private")
+        except (httpx.HTTPError,RuntimeError,TimeoutError):
+            answer = "Профиль временно недоступен. Ручной расчёт по уровням доступен через /upgrade."
+    else:
+        answer = upgrade_answer(query)
+    await update.effective_message.reply_text(answer, parse_mode=None)
 
 
 async def game_reference(update, context):

@@ -220,6 +220,9 @@ async def gather_ai_context(
     text = normalize(question)
     from app.game_knowledge import advice_context, army, card
     from app.reasoning import local_fact, round_task, explain_round
+    if ("план развития" in text or "что улучшить" in text) and (previous.get("army") or any(w in text for w in ("мой","моей","моём","аккаунт"))):
+        from app.economy import account_development
+        return AnalyticsResult(reply=await account_development(text,previous,bindings_store,group_id,user_id,backend,private),state=previous)
     if "звёздный бонус" in text or "звездный бонус" in text:
         from app.economy import ore_answer
         return AnalyticsResult(reply=ore_answer(text))

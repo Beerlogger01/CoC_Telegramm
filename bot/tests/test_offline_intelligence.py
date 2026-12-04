@@ -280,3 +280,54 @@ def test_layout_description_changes_recommendation_without_inventing_enemy_build
 
     asyncio.run(run())
     assert "минимум TH11" in card("Книга вечности")
+
+
+def test_personal_upgrade_plan_uses_owned_home_levels_and_equipped_items():
+    from app.economy import development_report
+    from app.game_knowledge import RECIPES
+
+    profile = {
+        "townHallLevel": 16,
+        "troops": [
+            {"name": "Thrower", "level": 1},
+            {"name": "Barbarian", "level": 1},
+            {"name": "Wizard", "level": 4, "village": "builderBase"},
+        ],
+        "heroes": [
+            {
+                "name": "Archer Queen",
+                "level": 30,
+                "equipment": [{"name": "Frozen Arrow", "level": 3}],
+            }
+        ],
+    }
+    summary = development_report(profile, RECIPES[0])
+    assert "Метатель 1 → 2" in summary and "на 10 бойцов" in summary
+    assert "Королева лучниц 30 → 31" in summary and "Ледяная стрела 3 → 4" in summary
+    assert "Варвар" not in summary and "Колдун" not in summary
+
+
+def test_development_plan_respects_verified_account_and_group_visibility():
+    from types import SimpleNamespace
+    from app.economy import account_development
+
+    links = SimpleNamespace(
+        get_user_accounts=lambda g, u: [
+            SimpleNamespace(token_verified=False, coc_player_tag="#X"),
+            SimpleNamespace(token_verified=True, coc_player_tag="#A"),
+            SimpleNamespace(token_verified=True, coc_player_tag="#B"),
+        ]
+    )
+    backend = AsyncMock(return_value={"townHallLevel": 12, "troops": []})
+
+    async def run():
+        assert "личном" in await account_development(
+            "мой план", {}, links, 1, 2, backend, False
+        )
+        backend.assert_not_awaited()
+        assert "TH12" in await account_development(
+            "план второго", {}, links, 1, 2, backend, True
+        )
+        backend.assert_awaited_once_with("/player/%23B")
+
+    asyncio.run(run())

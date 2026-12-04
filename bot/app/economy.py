@@ -269,3 +269,122 @@ def project_plan(query):
             + ". Сценарий предполагает доступные ресурсы, свободные очереди и выполненные требования зданий. Без скидок и ускорений.",
         ]
     )
+
+
+def development_report(profile, build=None, *, durability=False):
+    """Rank the next usable upgrades within a comparable resource and work queue."""
+    from app.game_knowledge import CATALOG
+
+    th = profile.get("townHallLevel")
+    if type(th) is not int:
+        return "В профиле нет подтверждённого уровня ратуши."
+    metric, label = ("hitpoints", "здоровья") if durability else ("dps", "урона/с")
+    roster = {}
+    for item in CATALOG["items"]:
+        if item.get("th", 100) <= th:
+            roster[item["kind"], item["name"]] = item
+    groups = {}
+    for category in ("troops", "heroes"):
+        for member in profile.get(category) or []:
+            name, level = member.get("name"), member.get("level")
+            if member.get("village", "home") != "home" or type(level) is not int:
+                continue
+            if build and category == "troops" and name not in build[3]:
+                continue
+            item = roster.get((category, name))
+            if not item or (
+                category == "troops"
+                and item.get("building") not in {"Barracks", "Dark Barracks"}
+            ):
+                continue
+            source = record(category, name, item["id"])
+            levels = {r["level"]: r for r in source["levels"]}
+            a, b = levels.get(level, {}), levels.get(level + 1, {})
+            required = b.get("required_townhall")
+            if (
+                type(required) is not int
+                or required > th
+                or any(type(r.get(metric)) not in (int, float) for r in (a, b))
+            ):
+                continue
+            count = build[3][name] if build and category == "troops" else 1
+            gain = (b[metric] - a[metric]) * count
+            cost, seconds = a.get("upgrade_cost"), a.get("upgrade_time")
+            if (
+                gain <= 0
+                or type(cost) is not int
+                or cost <= 0
+                or type(seconds) is not int
+                or seconds < 0
+            ):
+                continue
+            kind = "лаборатория" if category == "troops" else "герой"
+            resource = source.get("upgrade_resource")
+            if not resource:
+                continue
+            groups.setdefault((kind, resource), []).append(
+                (gain / cost, -seconds, item["ru"], level, gain, cost, count)
+            )
+    lines = [f"TH{th} · следующие улучшения по данным привязанного профиля."]
+    if groups:
+        lines.append(
+            f"В каждой очереди и валюте — наибольшая прибавка {label} на единицу ресурса. При равенстве — более короткое улучшение."
+        )
+        for (kind, resource), rows in sorted(groups.items()):
+            _, seconds, name, level, gain, cost, count = max(rows)
+            lines.append(
+                f"{kind}: {name} {level} → {level + 1}, +{gain:g} {label} "
+                + (f"на {count} бойцов" if count > 1 else "на одного")
+                + f", {cost} {resource}, {duration_text(-seconds)}."
+            )
+    else:
+        lines.append(
+            "Для следующего уровня нет сопоставимой положительной прибавки в доступных записях."
+        )
+    worn = {
+        gear["name"]: gear["level"]
+        for hero in profile.get("heroes") or []
+        for gear in hero.get("equipment") or []
+        if gear.get("name") and type(gear.get("level")) is int
+    }
+    for name, level in sorted(worn.items()):
+        item = roster.get(("equipment", name))
+        if not item or not 1 <= level < item["levels"]:
+            continue
+        price = equipment_budget(name, level, level + 1)
+        if type(price["th"]) is int and price["th"] <= th:
+            lines.append(
+                f"Надето: {item['ru']} {level} → {level + 1}. Руда: "
+                + "/".join(str(price["total"][k]) for k in ORES)
+                + " (блестящая/светящаяся/звёздная)."
+            )
+    lines.append(
+        "Это сравнение табличных характеристик. Перед стартом проверь уровни лаборатории, кузницы и занятость героев в войне."
+    )
+    return "\n".join(lines)
+
+
+async def account_development(
+    query, previous, bindings, group_id, user_id, backend, private
+):
+    from urllib.parse import quote
+    import asyncio
+
+    if not private:
+        return "Персональный план использует привязанные аккаунты. В личном чате отправь /upgrade мой план."
+    accounts = [
+        a
+        for a in await asyncio.to_thread(bindings.get_user_accounts, group_id, user_id)
+        if a.token_verified
+    ]
+    old = previous.get("army", {})
+    index = 1 if "втор" in query.casefold() else old.get("account", 0)
+    if not 0 <= index < len(accounts):
+        return "Нужен подтверждённый аккаунт. Привяжи его через /bind или укажи уровни вручную в /upgrade."
+    profile = await backend("/player/" + quote(accounts[index].coc_player_tag, safe=""))
+    return await asyncio.to_thread(
+        development_report,
+        profile,
+        old.get("build") if old.get("account", 0) == index else None,
+        durability="здоров" in query.casefold(),
+    )
